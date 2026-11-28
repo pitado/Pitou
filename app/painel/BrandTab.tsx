@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent, type KeyboardEvent } from "react";
 import { ImageUp, Phone, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "../components/client";
 import BrandLogo from "../components/BrandLogo";
@@ -43,24 +43,103 @@ async function shrink(file: File, kind: Kind): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
+type HSV = { h: number; s: number; v: number };
+const clamp = (n: number) => Math.max(0, Math.min(1, n));
+function toHSV(hex: string): HSV {
+  const [r, g, b] = (parseHex(hex) || [0, 0, 0]).map(x => x / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d) h = max === r ? (g - b) / d : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
+}
+function fromHSV({ h, s, v }: HSV) {
+  const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+  const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return "#" + rgb.map(n => Math.round((n + m) * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+function ColorWheel({ hsv, change, label }: { hsv: HSV; change: (hsv: HSV) => void; label: string }) {
+  const { h, s, v } = hsv;
+  const angle = h * Math.PI / 180;
+  const pick = (ev: PointerEvent<HTMLButtonElement>) => {
+    const rect = ev.currentTarget.getBoundingClientRect();
+    const x = (ev.clientX - rect.left - rect.width / 2) / (rect.width / 2);
+    const y = (ev.clientY - rect.top - rect.height / 2) / (rect.height / 2);
+    const radius = Math.hypot(x, y);
+    change({ h: radius < .005 ? h : (Math.atan2(y, x) * 180 / Math.PI + 360) % 360, s: clamp(radius), v });
+  };
+  function keys(ev: KeyboardEvent<HTMLButtonElement>) {
+    const step = ev.shiftKey ? 15 : 3;
+    const satStep = ev.shiftKey ? .1 : .02;
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+      ev.preventDefault();
+      change({ h: (h + (ev.key === "ArrowRight" ? step : -step) + 360) % 360, s, v });
+    } else if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
+      ev.preventDefault();
+      change({ h, s: clamp(s + (ev.key === "ArrowUp" ? satStep : -satStep)), v });
+    }
+  }
+  return <div className="pt-color-wheel-controls">
+    <button type="button" className="pt-color-wheel" aria-label={label + ": roda de cores. Setas esquerda e direita ajustam o tom; cima e baixo ajustam a saturação."}
+      onPointerDown={ev => { if (ev.button !== 0) return; ev.currentTarget.setPointerCapture(ev.pointerId); pick(ev); }}
+      onPointerMove={ev => { if (ev.currentTarget.hasPointerCapture(ev.pointerId)) pick(ev); }}
+      onKeyDown={keys}>
+      <span className="pt-color-wheel-shade" style={{ opacity: 1 - v }} aria-hidden="true" />
+      <span className="pt-color-wheel-marker" style={{ left: (50 + 50 * s * Math.cos(angle)) + "%", top: (50 + 50 * s * Math.sin(angle)) + "%", background: fromHSV(hsv) }} aria-hidden="true" />
+    </button>
+    <label className="pt-color-brightness">
+      <span className="pt-between"><span>Luminosidade</span><span>{Math.round(v * 100)}%</span></span>
+      <input type="range" min={0} max={100} value={Math.round(v * 100)} onChange={ev => change({ h, s, v: Number(ev.target.value) / 100 })}
+        style={{ "--pt-bright-color": fromHSV({ h, s, v: 1 }) } as CSSProperties} />
+    </label>
+    <div className="pt-row pt-small"><i className="pt-color-current" style={{ background: fromHSV(hsv) }} aria-hidden="true" /><span>{fromHSV(hsv)}</span></div>
+  </div>;
+}
+
 function Swatches({ colors, value, fallback, onPick, label, defaultLabel }: {
   colors: string[]; value: string | null; fallback: string; onPick: (c: string | null) => void; label: string; defaultLabel: string;
 }) {
   const [hex, setHex] = useState((value || fallback).toUpperCase());
   useEffect(() => { setHex((value || fallback).toUpperCase()); }, [value, fallback]);
   const current = (value || fallback).toUpperCase();
-  return <div className="pt-swatches" role="group" aria-label={label}>
+  const [open, setOpen] = useState(false);
+  const [hsv, setHSV] = useState<HSV>(() => toHSV(current));
+  const pickerId = useId();
+  const group = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (ev: globalThis.PointerEvent) => {
+      if (!group.current?.contains(ev.target as Node)) setOpen(false);
+    };
+    const escape = (ev: globalThis.KeyboardEvent) => {
+      if (ev.key === "Escape") { setOpen(false); trigger.current?.focus(); }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, [open]);
+  function change(next: HSV) {
+    setHSV(next);
+    const color = fromHSV(next);
+    onPick(color === fallback ? null : color);
+  }
+  return <div ref={group} className="pt-swatches" role="group" aria-label={label}>
     {colors.map(c => <button key={c} type="button" className="pt-swatch" style={{ "--sw": c } as CSSProperties}
       aria-label={c === fallback ? defaultLabel : "Cor " + c} aria-pressed={current === c}
-      onClick={() => onPick(c === fallback ? null : c)} />)}
-    <label className="pt-swatch pt-swatch-custom" title="Escolher outra cor">
-      <input type="color" aria-label={label + ": outra cor"} value={current.toLowerCase()} onChange={ev => onPick(ev.target.value.toUpperCase())} />
-    </label>
+      onClick={() => { onPick(c === fallback ? null : c); setHSV(toHSV(c)); }} />)}
+    <button ref={trigger} type="button" className="pt-swatch pt-swatch-custom" title="Escolher outra cor"
+      aria-label={label + ": outra cor"} aria-expanded={open} aria-controls={pickerId}
+      onClick={() => { if (!open) setHSV(toHSV(current)); setOpen(!open); }} />
     <input className="pt-input pt-hex" value={hex} maxLength={7} aria-label={label + ": código"} onChange={ev => {
       const v = (ev.target.value.startsWith("#") ? ev.target.value : "#" + ev.target.value).toUpperCase();
       setHex(v);
-      if (v.length === 7 && parseHex(v)) onPick(v === fallback ? null : v);
+      if (v.length === 7 && parseHex(v)) { onPick(v === fallback ? null : v); setHSV(toHSV(v)); }
     }} />
+    {open && <div id={pickerId} className="pt-color-wheel-panel">
+      <div className="pt-between"><strong>Escolher cor</strong><button type="button" className="pt-btn pt-btn-light pt-btn-sm" onClick={() => { setOpen(false); trigger.current?.focus(); }}>Concluir</button></div>
+      <ColorWheel hsv={hsv} change={change} label={label} />
+    </div>}
   </div>;
 }
 
