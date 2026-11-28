@@ -315,3 +315,71 @@
 
 /* Tela de entrar: a ilustração da sacola não encosta na borda arredondada. */
 .pt-auth-art .pt-art-box { right: 5%; width: min(300px, 36%); }
+
+/* Tela de entrar (revisão 2026-11-28): texto em cima, ilustração embaixo, sem sobreposição em nenhuma altura de tela.
+   O palco ocupa o espaço que sobra; a ilustração é limitada pela largura e pela altura da tela. */
+.pt-auth-art { display: flex; flex-direction: column; }
+.pt-auth-art-copy { flex: none; }
+.pt-auth-stage { position: relative; z-index: 1; flex: 1; min-height: 240px; }
+.pt-auth-stage .pt-art-caixas { position: absolute; left: 7%; bottom: 0; right: auto; width: min(46%, max(213px, calc((100vh - 540px) * .88))); }
+.pt-auth-stage .pt-auth-float { position: absolute; right: 7%; top: auto; bottom: max(28px, 26%); width: min(240px, 40%); }
+
+/* Painel (revisão 2026-11-28) */
+/* Nada no painel passa da largura da tela: nomes longos encolhem com reticências em vez de empurrar a página. */
+.pt-main { grid-template-columns: minmax(0, 1fr); }
+.pt-main > *, .pt-orders > *, .pt-order-item .pt-between > :first-child { min-width: 0; }
+.pt-order-list, .pt-order-item { grid-template-columns: minmax(0, 1fr); }
+/* Detalhes do pedido: rótulos com a mesma largura, inclusive na linha "Entregador". */
+.pt-kv { grid-template-columns: 104px minmax(0, 1fr); }
+@media (max-width: 720px) {
+  .pt-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pt-stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .pt-stat b { font-size: 24px; }
+  /* Abas: a borda some suavemente para indicar que dá para arrastar. */
+  .pt-tabs { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .pt-detail .pt-row > .pt-btn { flex: 1 1 auto; justify-content: center; }
+}
+@media (max-width: 520px) { .pt-kv { grid-template-columns: 1fr; } }
+/* Aviso do teste grátis: faixa fina, não um cartão alto. */
+.pt-main > p.pt-card.pt-small { padding: 12px 18px; border-radius: 18px; }
+/* Caixas de seleção do painel na cor da marca. */
+.pt input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--lime); }
+/* Cardápio: os três campos de aparência com a mesma largura. */
+.pt-menu-look { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pt-menu-look > .pt-btn { justify-self: start; }
+/* Produtos no painel: foto, texto e botões à direita, em cartões com respiro. */
+.pt-product-admin { flex-direction: row; padding: 14px 16px; border: 1px solid var(--line); border-radius: 22px; }
+.pt-product-admin[data-off] .pt-product-info { opacity: .55; }
+.pt-product-actions { display: flex; gap: 6px; flex: none; }
+@media (max-width: 720px) {
+  .pt-menu-look { grid-template-columns: 1fr; }
+  .pt-menu-look > .pt-btn { justify-self: stretch; }
+  .pt-product-admin { flex-wrap: wrap; }
+  .pt-product-actions { width: 100%; }
+  .pt-product-actions .pt-btn { flex: 1; justify-content: center; }
+  /* Tabelas de duas colunas (plano, assinatura): o texto quebra linha em vez de cortar o valor. */
+  .pt-table th, .pt-table td { white-space: normal; padding: 12px; }
+  .pt-table td:last-child { white-space: nowrap; }
+  /* Histórico e clientes: cada linha vira um cartão com rótulos. */
+  .pt-table-wrap:has(.pt-table-cards) { overflow: visible; border: 0; background: none; }
+  .pt-table-cards thead { display: none; }
+  .pt-table-cards, .pt-table-cards tbody { display: grid; gap: 10px; }
+  .pt-table-cards tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 16px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); }
+  .pt-table-cards td { display: grid; gap: 2px; padding: 0 !important; border: 0 !important; white-space: normal !important; text-align: left !important; min-width: 0 !important; }
+  .pt-table-cards td::before { content: attr(data-label); font-size: 12px; font-weight: 500; color: var(--subtle); }
+  .pt-table-cards td.wrap, .pt-table-cards td[data-label="Situação"] { grid-column: 1 / -1; }
+  .pt-table-cards td[data-label="Situação"] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pt-table-cards td[data-label="Situação"]::before { width: 100%; }
+}
+@media (max-width: 720px) {
+  .pt-copy { flex-wrap: wrap; }
+  .pt-copy input { flex: 1 1 100%; }
+  .pt-copy .pt-btn { flex: 1; justify-content: center; }
+}
+/* Acompanhar: o mapa do encontro ocupa a mesma largura dos cartões abaixo. */
+.pt-encontro .pt-radar { max-width: none; border-radius: 28px; }
+/* Rótulos e valores lado a lado também no celular (Cobrar, Pedido feito, Endereço…). */
+@media (max-width: 520px) { .pt-kv { grid-template-columns: 92px minmax(0, 1fr); gap: 8px 12px; } .pt-kv dd { margin-bottom: 0; } }
+/* Cardápio público: texto do topo legível em qualquer cor de marca e alinhado com a lista. */
+.pt-menu-hero { color: var(--brand-ink, #fff); padding-inline: 16px; }
+.pt-menu-hero-inner { max-width: 848px; }

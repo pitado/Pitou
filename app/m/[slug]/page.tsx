@@ -10,6 +10,15 @@ import { jsonLd, siteUrl } from "../../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
+/** Texto escuro sobre cores de marca claras (ex.: verde-limão), branco sobre as escuras. */
+function inkFor(hex: string | null) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return "#fff";
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map(v => { const c = v / 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+  return .2126 * r + .7152 * g + .0722 * b > .4 ? "#0B1208" : "#fff";
+}
+
 type Establishment = { id: string; name: string; logo_url: string | null; brand_color: string | null; menu_description: string | null; phone: string | null; address: string | null };
 
 const load = cache(async (slug: string) => {
@@ -77,7 +86,7 @@ export default async function MenuPage({ params }: { params: Promise<{ slug: str
       })),
     },
   };
-  return <main className="pt" style={{ ["--brand" as string]: e.brand_color || "#141414" }}>
+  return <main className="pt" style={{ ["--brand" as string]: e.brand_color || "#141414", ["--brand-ink" as string]: inkFor(e.brand_color || "#141414") }}>
     <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
     <header className="pt-menu-hero">
       <div className="pt-menu-hero-inner">

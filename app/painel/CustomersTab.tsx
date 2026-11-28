@@ -59,11 +59,11 @@ export default function CustomersTab({ data, refresh }: { data: Overview; refres
         <input className="pt-input" style={{ maxWidth: 320 }} type="search" placeholder="Buscar por nome ou telefone" value={q} onChange={ev => setQ(ev.target.value)} aria-label="Buscar clientes" />
       </div>
       {list.length === 0 ? <div className="pt-empty">Os clientes aparecem aqui quando você cria pedidos com telefone.</div> :
-        <div className="pt-table-wrap"><table className="pt-table">
+        <div className="pt-table-wrap"><table className="pt-table pt-table-cards">
           <thead><tr><th>Cliente</th><th>Telefone</th><th className="pt-num">Pedidos</th><th className="pt-num">Total gasto</th><th className="pt-num">Saldo</th><th>Último pedido</th></tr></thead>
           <tbody>{list.map(c => <tr key={c.id}>
-            <td>{c.name || "–"}</td><td>{phone(c.phone)}</td><td className="pt-num">{c.orders}</td>
-            <td className="pt-num">{brl(c.spent)}</td><td className="pt-num"><b>{brl(c.cashback_balance)}</b></td><td>{dateTime(c.last_order_at)}</td>
+            <td data-label="Cliente">{c.name || "–"}</td><td data-label="Telefone">{phone(c.phone)}</td><td data-label="Pedidos" className="pt-num">{c.orders}</td>
+            <td data-label="Total gasto" className="pt-num">{brl(c.spent)}</td><td data-label="Saldo" className="pt-num"><b>{brl(c.cashback_balance)}</b></td><td data-label="Último pedido">{dateTime(c.last_order_at)}</td>
           </tr>)}</tbody>
         </table></div>}
     </div>
