@@ -89,7 +89,7 @@
 .pt-top-inner a:has(.pitou-logo) { text-decoration: none; }
 .pt-top-name { font-weight: 600; font-size: 15px; color: var(--subtle); margin-left: auto; max-width: 32vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pt-top-name + .pt-btn { margin-left: 0 !important; }
-.pt-tabs { margin-top: 10px; padding: 5px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-radius: var(--pt-pill, 999px); background: var(--pt-overlay, rgba(255, 255, 255, .05)); border: 1px solid var(--line); width: fit-content; max-width: min(1400px, 100%); }
+.pt-tabs { margin-top: 10px; padding: 5px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-radius: var(--pt-pill, 999px); background: var(--p-glass, var(--card)); -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); border: 1px solid var(--line); width: fit-content; max-width: min(1400px, 100%); box-shadow: 0 10px 24px rgba(0, 0, 0, .18); }
 .pt-tabs::-webkit-scrollbar { display: none; }
 .pt-tab { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0 16px; min-height: 42px; border-radius: var(--pt-pill, 999px); font-weight: 600; color: var(--subtle); white-space: nowrap; }
 .pt-tab:hover { color: var(--ink); }
