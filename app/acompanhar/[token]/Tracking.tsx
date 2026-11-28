@@ -1,18 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Gift, LocateFixed, Lock, MenuSquare, Phone, ShieldCheck } from "lucide-react";
 import LiveMap from "../../components/LiveMap";
 import Art from "../../components/Art";
 import Radar, { bearingDeg, distanceText } from "../../components/Radar";
 import PitouLogo from "../../components/PitouLogo";
+import BrandFont from "../../components/BrandFont";
+import BrandLogo from "../../components/BrandLogo";
+import { brandStyle, type Theme } from "../../../lib/brand";
 import { api, brl, phone, statusLabel, time, toPoint } from "../../components/client";
 
 type Order = {
   number: number | null; status: "preparing" | "on_route" | "arrived" | "delivered" | "cancelled"; destination: string;
   destination_latitude: number | null; destination_longitude: number | null; customer_ready: boolean; created_at: string;
   delivered_at: string | null; customer_name: string; total_amount: number | null; cashback_used: number; cashback_earned: number;
-  courier_name: string | null; establishment_name: string; logo_url: string | null; establishment_phone: string | null;
+  courier_name: string | null; establishment_name: string; logo_url: string | null; brand_color: string | null; customer_message: string | null; theme: Theme | null; establishment_phone: string | null;
   slug: string | null; menu_enabled: boolean; cashback_percent: number; establishment_latitude: number | null; establishment_longitude: number | null;
   cashback_balance: number | null; latitude: number | null; longitude: number | null; recorded_at: string | null;
   distance_m: number | null; delivery_code: string | null; code_verified: boolean;
@@ -80,9 +83,9 @@ export default function Tracking({ token }: { token: string }) {
   const encontro = Boolean(order.delivery_code) && (order.status === "on_route" || order.status === "arrived");
   const potential = order.total_amount != null && order.cashback_percent > 0 ? Math.round((order.total_amount - order.cashback_used) * order.cashback_percent) / 100 : 0;
 
-  return <main className="pt"><div className="pt-narrow">
+  return <main className="pt" style={brandStyle(order.brand_color, order.theme) as CSSProperties}><BrandFont theme={order.theme} /><div className="pt-narrow">
     <div className="pt-brand-head">
-      {order.logo_url && <img src={order.logo_url} alt="" />}
+      {order.logo_url && <BrandLogo logo={order.logo_url} name={order.establishment_name} size={44} />}
       <div className="pt-grow"><h3>{order.establishment_name}</h3><p className="pt-small pt-muted">Pedido {order.number ? "#" + order.number : ""} · {time(order.created_at)}</p></div>
       {order.establishment_phone && <a className="pt-icon-btn" href={"tel:" + order.establishment_phone} aria-label={"Ligar para " + phone(order.establishment_phone)}><Phone size={18} /></a>}
     </div>
@@ -138,6 +141,8 @@ export default function Tracking({ token }: { token: string }) {
       {notice && <p className="pt-notice">{notice}</p>}
       <p className="pt-small pt-muted">Entregar em: {order.destination}</p>
     </div>}
+
+    {order.customer_message && <p className="pt-customer-note">{order.customer_message}</p>}
 
     {(order.cashback_percent > 0 || order.cashback_earned > 0) && <div className="pt-cashback">
       <span className="pt-row" style={{ fontWeight: 700 }}><Gift size={18} /> Cashback {order.establishment_name}</span>

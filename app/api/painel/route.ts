@@ -10,7 +10,7 @@ export async function GET(req: Request) {
     const sql = db();
     const id = establishment.id;
     const [est, couriers, orders, stats] = await Promise.all([
-      sql.query(`SELECT id,name,slug,phone,address,latitude,longitude,logo_url,brand_color,menu_description,menu_enabled,
+      sql.query(`SELECT id,name,slug,phone,address,latitude,longitude,logo_url,brand_color,customer_message,theme,menu_description,menu_enabled,
         extra_couriers,cashback_percent::float8 AS cashback_percent,cashback_min_order::float8 AS cashback_min_order,
         subscription_status,subscription_amount::float8 AS subscription_amount,subscription_payer_email,paid_until
         FROM establishments WHERE id=$1`, [id]),

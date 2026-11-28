@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: Context) {
       `SELECT o.id,o.number,o.status,o.destination,o.destination_latitude,o.destination_longitude,o.customer_ready,o.created_at,o.delivered_at,
          o.cancelled_at,o.customer_name,o.total_amount::float8 AS total_amount,o.cashback_used::float8 AS cashback_used,
          o.cashback_earned::float8 AS cashback_earned,c.name AS courier_name,
-         e.name AS establishment_name,e.logo_url,e.phone AS establishment_phone,e.slug,e.menu_enabled,
+         e.name AS establishment_name,e.logo_url,e.brand_color,e.customer_message,e.theme,e.phone AS establishment_phone,e.slug,e.menu_enabled,
          e.cashback_percent::float8 AS cashback_percent,e.latitude AS establishment_latitude,e.longitude AS establishment_longitude,
          cu.cashback_balance::float8 AS cashback_balance,
          CASE WHEN ${fresh} THEN l.latitude END AS latitude,CASE WHEN ${fresh} THEN l.longitude END AS longitude,

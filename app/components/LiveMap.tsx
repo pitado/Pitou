@@ -95,7 +95,7 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
         instance.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         const round = { "line-cap": "round", "line-join": "round" } as const;
         instance.addLayer({ id: "route-casing", type: "line", source: "route", paint: { "line-color": "#080A10", "line-width": 11, "line-opacity": .85 }, layout: round });
-        instance.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": "#C3EA5C", "line-width": 6 }, layout: round });
+        instance.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": (box.current && getComputedStyle(box.current).getPropertyValue("--lime").trim()) || "#C3EA5C", "line-width": 6 }, layout: round });
         setStyleReady(true);
       });
       map.current = instance;
