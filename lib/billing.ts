@@ -88,7 +88,7 @@ export function friendlyMercadoPagoError(err: MercadoPagoError): string {
   return "O Mercado Pago recusou a assinatura. Confira o e-mail e tente novamente.";
 }
 
-async function mp<T = Record<string, unknown>>(path: string, init: { method?: string; body?: unknown; idempotencyKey?: string } = {}): Promise<T> {
+export async function mp<T = Record<string, unknown>>(path: string, init: { method?: string; body?: unknown; idempotencyKey?: string } = {}): Promise<T> {
   const token = runtimeEnv("MERCADOPAGO_ACCESS_TOKEN");
   if (!token) throw new MercadoPagoError("Pagamento ainda não configurado. Fale com a equipe Pitou.", 503);
   const res = await fetch(mpApi() + path, {
@@ -102,7 +102,7 @@ async function mp<T = Record<string, unknown>>(path: string, init: { method?: st
   });
   const data = await res.json().catch(() => ({})) as Record<string, unknown>;
   if (!res.ok) {
-    console.error("mercadopago", path, res.status, JSON.stringify(data).slice(0, 500));
+    console.error("mercadopago", path.split("?")[0], res.status);
     throw new MercadoPagoError(String(data.message || "O Mercado Pago recusou a operação"), res.status, data);
   }
   return data as T;
@@ -145,7 +145,7 @@ export async function syncPreapproval(pre: Preapproval, topic: string, payload: 
         subscription_amount=coalesce($4,subscription_amount),subscription_payer_email=coalesce($5,subscription_payer_email),
         paid_until=CASE WHEN $6::timestamptz IS NULL THEN paid_until ELSE greatest(coalesce(paid_until,$6::timestamptz),$6::timestamptz) END,
         subscription_updated_at=now()
-      WHERE id::text=$1 AND (mp_preapproval_id IS NULL OR mp_preapproval_id=$2 OR $3='authorized')
+      WHERE id::text=$1 AND coalesce(billing_method,'card')='card' AND (mp_preapproval_id IS NULL OR mp_preapproval_id=$2 OR subscription_status='card_creating')
       RETURNING id`,
     [establishmentId, pre.id, pre.status, pre.auto_recurring?.transaction_amount ?? null, pre.payer_email || null, covered ? covered.toISOString() : null]);
   await sql.query("INSERT INTO billing_events(establishment_id,topic,resource_id,status,payload) VALUES($1,$2,$3,$4,$5)",

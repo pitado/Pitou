@@ -524,3 +524,8 @@
 .pt-device-pin { position: absolute; z-index: 1; border-radius: 50%; }
 .pt-device-pin-a { left: calc(10px + (100% - 20px) * 118 / 220 - 8px); top: calc(10px + (100% - 44px) * 30 / 92 - 8px); width: 16px; height: 16px; background: var(--p-lime-ink); box-shadow: 0 0 0 4px rgba(11, 18, 8, .16); }
 .pt-device-pin-b { left: calc(10px + (100% - 20px) * 206 / 220 - 7px); top: calc(10px + (100% - 44px) * 14 / 92 - 7px); width: 14px; height: 14px; background: #fff; border: 3px solid var(--p-lime-ink); box-sizing: border-box; }
+
+/* Formas de pagamento no padrão de escolhas do painel. */
+.pt-billing-methods { display: flex; gap: 8px; flex-wrap: wrap; }
+.pt-billing-methods .pt-choice { min-height: 46px; }
+.pt-pix-payment img { display: block; margin: 0 auto; max-width: 100%; height: auto; border: 10px solid white; border-radius: 12px; background: white; }

@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { CreditCard } from "lucide-react";
+import { CreditCard, QrCode, Copy } from "lucide-react";
 import { api, brl } from "../components/client";
 import type { Access } from "./types";
 
+type Pix = { id:string;status:string;amount:number;expiresAt:string;coveredUntil:string|null;hasPayment:boolean;code:string|null;qr:string|null };
 type Billing = {
+  billingMethod:"pix"|"card"|null;
+  pix:Pix|null;
   access: Access;
   user: { name: string; email: string };
   subscription: { status: string | null; amount: number | null; payerEmail: string | null; paidUntil: string | null; exists: boolean };
@@ -29,10 +32,14 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [extra, setExtra] = useState(0);
   const [menu, setMenu] = useState(false);
+  const [method,setMethod] = useState<"card"|"pix">("card");
+  const [pix,setPix] = useState<Pix|null>(null);
 
   const load = useCallback(async () => {
     const b = await api<Billing>("/api/painel/billing");
     setData(b);
+    if (b.billingMethod==="pix") setMethod("pix");
+    setPix(old=>old?.id===b.pix?.id && old?.status===b.pix?.status && old?.code ? old : b.pix);
     setExtra(b.plan.extraCouriers);
     setMenu(b.plan.menuEnabled);
     return b;
@@ -59,11 +66,31 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
     return () => { stop = true; };
   }, [load, onChange]);
 
+  const verifyPix = useCallback(async () => {
+    const r=await api<{pix:Pix|null}>("/api/painel/billing/pix",{body:{action:"verify"}});
+    setPix(r.pix);
+    if (r.pix?.status==="approved") { await load(); setNotice("Pix confirmado. Seu acesso foi liberado!"); onChange?.(); }
+    return r.pix;
+  },[load,onChange]);
+  useEffect(()=>{
+    if (!pix || pix.status!=="pending" || !pix.hasPayment) return;
+    let running=false;
+    const poll=async()=>{if(running||document.visibilityState!=="visible")return;running=true;try{await verifyPix();}catch{}finally{running=false;}};
+    void poll(); const timer=setInterval(poll,8000);
+    return ()=>clearInterval(timer);
+  },[pix?.id,pix?.status,pix?.hasPayment,verifyPix]);
   async function subscribe(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
-    const payer = String(new FormData(ev.currentTarget).get("payer_email") || "");
+    const form=new FormData(ev.currentTarget);
+    const payer = String(form.get("payer_email") || "");
     setBusy(true); setError("");
     try {
+      if(method==="pix"){
+        const r=await api<{pix:Pix}>("/api/painel/billing/pix",{body:{payer_email:payer,document:form.get("document"),extra_couriers:extra,menu_enabled:menu}});
+        setPix(r.pix);setBusy(false);
+        if(r.pix.status==="approved"){await load();onChange?.();}
+        return;
+      }
       const r = await api<{ init_point: string }>("/api/painel/billing/subscribe", { body: { payer_email: payer, extra_couriers: extra, menu_enabled: menu } });
       location.assign(r.init_point);
     } catch (err) { setError((err as Error).message); setBusy(false); }
@@ -71,6 +98,7 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
   async function verify() {
     setBusy(true); setError(""); setNotice("");
     try {
+      if(method==="pix" && pix){const p=await verifyPix();if(p?.status!=="approved")setNotice("Situação do Pix: "+(p?.status==="pending"?"aguardando pagamento":p?.status==="cancelled"||p?.status==="rejected"?"não pago":"aguardando confirmação")+".");return;}
       const r = await api<{ status: string | null }>("/api/painel/billing/sync", { body: {} });
       const b = await load();
       setNotice(r.status === "authorized" ? "Assinatura ativa." : `Situação no Mercado Pago: ${statusText[r.status || ""] || "sem assinatura"}.`);
@@ -95,7 +123,10 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
   const { access, subscription: sub, plan } = data;
   const active = sub.status === "authorized";
   const total = Math.round((plan.basePrice + extra * plan.extraCourierPrice + (menu ? plan.menuPrice : 0)) * 100) / 100;
-  const showForm = !active && access.reason !== "admin" && access.reason !== "exempt";
+  const pixPaid=data.billingMethod==="pix" && access.reason==="paid";
+  const pixOpen=!!pix && ["creating","pending"].includes(pix.status);
+  const cardOpen=sub.exists && ["pending","paused","card_creating","authorized"].includes(sub.status||"");
+  const showForm = !active && !pixPaid && access.reason !== "admin" && access.reason !== "exempt";
 
   return <div className="pt-card pt-stack">
     <h2><CreditCard size={20} aria-hidden="true" style={{ verticalAlign: "-3px" }} /> Assinatura</h2>
@@ -104,7 +135,8 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
     {access.reason === "exempt" && <p className="pt-success">Conta de cortesia: o painel fica liberado sem pagamento.</p>}
     {access.reason === "trial" && <p>Teste grátis até <b>{day(access.trialEndsAt)}</b>. Assine quando quiser para não perder o acesso.</p>}
     {active && <p className="pt-success">Assinatura ativa: <b>{brl(sub.amount)}/mês</b>{access.paidUntil ? `, próxima cobrança em ${day(access.paidUntil)}` : ""}. Pagamento pelo Mercado Pago{sub.payerEmail ? ` (${sub.payerEmail})` : ""}.</p>}
-    {!active && sub.status && sub.status !== "pending" && <p>Assinatura {statusText[sub.status] || sub.status}{access.reason === "paid" && access.paidUntil ? `. Seu acesso continua até ${day(access.paidUntil)}` : ""}.</p>}
+    {pixPaid && <p className="pt-success">Mensalidade Pix paga. Acesso até <b>{day(access.paidUntil)}</b>. A renovação é manual.</p>}
+    {!active && sub.status && sub.status !== "pending" && !sub.status.startsWith("pix_") && <p>Assinatura {statusText[sub.status] || sub.status}{access.reason === "paid" && access.paidUntil ? `. Seu acesso continua até ${day(access.paidUntil)}` : ""}.</p>}
     {sub.status === "pending" && <p>Assinatura aguardando a confirmação do Mercado Pago. Se você já pagou, clique em “Já paguei, verificar”.</p>}
 
     {showForm && <form className="pt-stack" onSubmit={subscribe}>
@@ -122,20 +154,34 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
         <tr><td><label className="pt-row" style={{ gap: 8 }}><input type="checkbox" checked={menu} onChange={e => setMenu(e.target.checked)} /> Menu Digital Próprio</label></td><td className="pt-num">{brl(menu ? plan.menuPrice : 0)}</td></tr>
         <tr><td><b>Total por mês</b></td><td className="pt-num"><b>{brl(total)}</b></td></tr>
       </tbody></table></div>
-      <label className="pt-field"><span>E-mail da sua conta Mercado Pago</span>
+      <div className="pt-field"><span>Forma de pagamento</span></div>
+      <div className="pt-billing-methods" role="group" aria-label="Forma de pagamento">
+        <button type="button" className="pt-choice" aria-pressed={method==="card"} disabled={busy||pixOpen} onClick={()=>setMethod("card")}><CreditCard size={19}/> Cartão de crédito</button>
+        <button type="button" className="pt-choice" aria-pressed={method==="pix"} disabled={busy} onClick={()=>setMethod("pix")}><QrCode size={19}/> Pix</button>
+      </div>
+      {method==="pix" && cardOpen && <p className="pt-notice">Cancele a assinatura por cartão pendente antes de gerar um Pix, para evitar duas cobranças.</p>}
+      <label className="pt-field"><span>{method==="pix"?"E-mail do pagador":"E-mail da sua conta Mercado Pago"}</span>
         <input name="payer_email" type="email" required maxLength={160} defaultValue={sub.payerEmail || data.user.email} autoComplete="email" />
-        <small className="pt-muted" style={{ fontWeight: 450 }}>Use o mesmo e-mail com que você entra no Mercado Pago.</small>
+        {method==="card" && <small className="pt-muted" style={{ fontWeight: 450 }}>Use o mesmo e-mail com que você entra no Mercado Pago.</small>}
       </label>
+      {method==="pix" && !pix?.hasPayment && <label className="pt-field"><span>CPF ou CNPJ do pagador</span><input name="document" inputMode="numeric" autoComplete="off" required maxLength={18} placeholder="CPF ou CNPJ" /><small className="pt-muted">Enviado ao Mercado Pago para gerar a cobrança; não armazenado pelo Pitou.</small></label>}
+      {method==="pix" && pix?.status==="pending" && pix.hasPayment && <div className="pt-card pt-stack pt-pix-payment">
+        <h3>Pix de {brl(pix.amount)}</h3>
+        <p className="pt-muted">Escaneie o QR Code no aplicativo do banco ou copie o código. Válido até {new Date(pix.expiresAt).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}.</p>
+        {pix.qr && <img width={192} height={192} src={"data:image/png;base64,"+pix.qr} alt="QR Code Pix" />}
+        {pix.code && <><input className="pt-input" readOnly value={pix.code} aria-label="Pix Copia e Cola" onFocus={e=>e.currentTarget.select()}/><button type="button" className="pt-btn pt-btn-light" onClick={async()=>{try{await navigator.clipboard.writeText(pix.code!);setNotice("Código Pix copiado.");}catch{setError("Selecione e copie o código no campo acima.");}}}><Copy size={16}/> Copiar código Pix</button></>}
+        <p className="pt-small pt-muted">Aguardando confirmação automática do Mercado Pago.</p>
+      </div>}
       {data.paymentsMode === "test" && <p className="pt-small pt-muted">Pagamento em modo de teste: só comprador de teste do Mercado Pago, com cartão de teste. Nenhuma cobrança real é feita.</p>}
       {!data.paymentsConfigured && <p className="pt-error">O pagamento ainda não foi configurado no servidor. Fale com a equipe Pitou.</p>}
-      <button className="pt-btn" disabled={busy || !data.paymentsConfigured}>{busy ? "Abrindo o Mercado Pago…" : `Assinar por ${brl(total)}/mês`}</button>
-      <p className="pt-small pt-muted">Cobrança mensal recorrente no cartão pelo Mercado Pago. Sem fidelidade: cancele quando quiser e use até o fim do mês pago.</p>
+      {!(method==="pix" && pix?.status==="pending" && pix.hasPayment) && <button className="pt-btn" disabled={busy || !data.paymentsConfigured || (method==="pix" && cardOpen)}>{busy?"Processando…":method==="pix"?`Gerar Pix de ${brl(total)}`:`Assinar por ${brl(total)}/mês`}</button>}
+      <p className="pt-small pt-muted">{method==="pix"?"Pagamento mensal manual pelo Mercado Pago. Sem cobrança automática: renove ao final do período.":"Cobrança mensal recorrente no cartão pelo Mercado Pago. Sem fidelidade: cancele quando quiser e use até o fim do mês pago."}</p>
     </form>}
 
     <div className="pt-row">
-      {sub.exists && <button type="button" className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={verify}>Já paguei, verificar</button>}
-      {active && !confirmCancel && <button type="button" className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={() => setConfirmCancel(true)}>Cancelar assinatura</button>}
-      {active && confirmCancel && <>
+      {(sub.exists || pixOpen) && <button type="button" className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={verify}>Já paguei, verificar</button>}
+      {cardOpen && !confirmCancel && <button type="button" className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={() => setConfirmCancel(true)}>Cancelar assinatura</button>}
+      {cardOpen && confirmCancel && <>
         <span className="pt-small">Cancelar a cobrança mensal? Você usa até o fim do mês pago.</span>
         <button type="button" className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={cancel}>Sim, cancelar</button>
         <button type="button" className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => setConfirmCancel(false)}>Voltar</button>

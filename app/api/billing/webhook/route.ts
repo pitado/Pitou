@@ -1,6 +1,7 @@
 import { runtimeEnv } from "../../../../lib/runtime-env";
 import { NextResponse } from "next/server";
 import { db } from "../../../../lib/db";
+import { getPixPayment, syncPix } from "../../../../lib/pix";
 import { getAuthorizedPayment, getPreapproval, MercadoPagoError, syncPreapproval, validWebhookSignature } from "../../../../lib/billing";
 
 export const runtime = "nodejs";
@@ -23,6 +24,10 @@ export async function POST(req: Request) {
   if (!dataId || !/^[\w-]+$/.test(dataId)) return reply(200, { ignored: true });
 
   try {
+    if (topic === "payment") {
+      await syncPix(await getPixPayment(dataId));
+      return reply(200);
+    }
     if (topic === "subscription_preapproval" || topic === "preapproval") {
       const pre = await getPreapproval(dataId);
       await syncPreapproval(pre, topic, body);

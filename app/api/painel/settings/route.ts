@@ -83,6 +83,11 @@ export async function PATCH(req: Request) {
       set("extra_couriers", extra);
     }
     if (!sets.length) return fail("Nada para atualizar");
+    if ("extra_couriers" in body || "menu_enabled" in body) {
+      const locked=await sql.query(`SELECT 1 FROM establishments e WHERE id=$1 AND billing_method='pix' AND
+        (paid_until>now() OR EXISTS(SELECT 1 FROM billing_pix b WHERE b.establishment_id=e.id AND b.status IN ('creating','pending')))`,[eid]);
+      if (locked.length) return fail("O plano pago por Pix só pode ser alterado na próxima mensalidade.",409);
+    }
     args.push(eid);
     await sql.query(`UPDATE establishments SET ${sets.join(",")},updated_at=now() WHERE id=$${args.length}`, args);
     if ("extra_couriers" in body || "menu_enabled" in body) return ok({ ok: true, billing: await syncAmount(eid) });

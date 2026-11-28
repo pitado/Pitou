@@ -11,6 +11,7 @@ const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 // O acesso só é liberado quando o Mercado Pago confirmar (webhook ou /sync), nunca aqui.
 export async function POST(req: Request) {
   return withAccount(req, async ({ establishment, user }) => {
+    if (user.role !== "owner") return fail("Só o dono da conta pode gerenciar pagamentos.", 403);
     const body = await readJson(req);
     const payerEmail = (text(body.payer_email, 160) || user.email).toLowerCase();
     if (!emailOk(payerEmail)) return fail("Informe o e-mail da sua conta Mercado Pago");
@@ -30,6 +31,12 @@ export async function POST(req: Request) {
     if ("menu_enabled" in body) menu = Boolean(body.menu_enabled);
     const amount = monthlyAmount(extra, menu);
 
+    const claim=await sql.query(`UPDATE establishments e SET billing_method='card',subscription_status='card_creating'
+      WHERE e.id=$1 AND coalesce(e.subscription_status,'')<>'authorized'
+        AND NOT (e.billing_method='pix' AND e.paid_until>now())
+        AND NOT EXISTS(SELECT 1 FROM billing_pix b WHERE b.establishment_id=e.id AND b.status IN ('creating','pending'))
+      RETURNING e.id`,[establishment.id]);
+    if (!claim.length) return fail("Existe um Pix pendente ou um período pago por Pix. Aguarde o vencimento.",409);
     try {
       const pre = await createPreapproval({
         establishmentId: establishment.id, establishmentName: String(e.name), payerEmail, amount,
@@ -43,7 +50,10 @@ export async function POST(req: Request) {
       await sql.query("INSERT INTO billing_events(establishment_id,topic,resource_id,status) VALUES($1,'created',$2,$3)", [establishment.id, pre.id, pre.status || "pending"]);
       return ok({ init_point: pre.init_point, amount }, 201);
     } catch (err) {
-      if (err instanceof MercadoPagoError) return fail(friendlyMercadoPagoError(err), err.status === 503 ? 503 : 502);
+      if (err instanceof MercadoPagoError) {
+        if ([400,401,403,422].includes(err.status)) await sql.query("UPDATE establishments SET subscription_status=$2 WHERE id=$1 AND subscription_status='card_creating'",[establishment.id,e.subscription_status || null]);
+        return fail(friendlyMercadoPagoError(err), err.status === 503 ? 503 : 502);
+      }
       throw err;
     }
   }, { allowUnpaid: true });

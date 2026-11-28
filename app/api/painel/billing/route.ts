@@ -1,4 +1,5 @@
 import { db } from "../../../../lib/db";
+import { latestPix, publicPix } from "../../../../lib/pix";
 import { ok } from "../../../../lib/http";
 import { withAccount } from "../../../../lib/panel";
 import { mercadoPagoConfigured, mercadoPagoMode, monthlyAmount, trialDays } from "../../../../lib/billing";
@@ -11,11 +12,12 @@ export async function GET(req: Request) {
   return withAccount(req, async ({ establishment, user, access }) => {
     const rows = await db().query(
       `SELECT name,extra_couriers,menu_enabled,subscription_status,subscription_amount::float8 AS subscription_amount,
-        subscription_payer_email,paid_until,subscription_updated_at,(mp_preapproval_id IS NOT NULL) AS has_subscription
+        subscription_payer_email,paid_until,subscription_updated_at,billing_method,(mp_preapproval_id IS NOT NULL) AS has_subscription
        FROM establishments WHERE id=$1`, [establishment.id]);
     const e = rows[0];
+    const pix=await latestPix(establishment.id);
     return ok({
-      access,
+      access, billingMethod:e.billing_method || (e.has_subscription?"card":null), pix:pix?publicPix(pix):null,
       user: { name: user.name, email: user.email },
       establishment: { name: e.name },
       subscription: {
