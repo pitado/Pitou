@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Bike, ClipboardList, Gift, History, LogOut, MenuSquare, Settings } from "lucide-react";
-import PitouLogo from "../components/PitouLogo";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Bike, ClipboardList, Gift, History, LogOut, MenuSquare, Palette, Settings } from "lucide-react";
+import BrandLogo from "../components/BrandLogo";
+import BrandFont from "../components/BrandFont";
+import { brandStyle, type Theme } from "../../lib/brand";
 import { api, ApiError } from "../components/client";
 import type { Overview } from "./types";
 import OrdersTab from "./OrdersTab";
@@ -11,6 +13,7 @@ import CouriersTab from "./CouriersTab";
 import CustomersTab from "./CustomersTab";
 import MenuTab from "./MenuTab";
 import AccountTab from "./AccountTab";
+import BrandTab from "./BrandTab";
 import Subscription from "./Subscription";
 
 const tabs = [
@@ -19,6 +22,7 @@ const tabs = [
   { id: "entregadores", label: "Entregadores", icon: Bike },
   { id: "clientes", label: "Clientes e cashback", icon: Gift },
   { id: "cardapio", label: "Cardápio digital", icon: MenuSquare },
+  { id: "marca", label: "Sua marca", icon: Palette },
   { id: "conta", label: "Conta e plano", icon: Settings },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
@@ -30,6 +34,8 @@ export default function Panel() {
   const [tab, setTab] = useState<Tab>("pedidos");
   const [blocked, setBlocked] = useState(false);
   const loading = useRef(false);
+  // Aparência em edição na aba "Sua marca" (null = usar a salva).
+  const [live, setLive] = useState<{ color: string | null; theme: Theme } | null>(null);
 
   const refresh = useCallback(async () => {
     if (loading.current) return;
@@ -67,10 +73,12 @@ export default function Panel() {
     location.replace("/entrar");
   }
 
-  return <div className="pt">
+  const look = live ?? { color: data?.establishment.brand_color ?? null, theme: data?.establishment.theme ?? {} };
+  return <div className="pt" style={brandStyle(look.color, look.theme) as CSSProperties}>
+    <BrandFont theme={look.theme} />
     <header className="pt-top">
       <div className="pt-top-inner">
-        <a href="/painel" aria-label="Pitou, painel"><PitouLogo size={34} symbolOnly /></a>
+        <a href="/painel" aria-label={(data?.establishment.name || "Pitou") + ", painel"}><BrandLogo logo={data?.establishment.logo_url} name={data?.establishment.name} size={34} /></a>
         <span className="pt-top-name">{data?.establishment.name}</span>
         <button className="pt-btn pt-btn-light pt-btn-sm" style={{ marginLeft: "auto" }} onClick={logout}><LogOut size={16} aria-hidden="true" /> Sair</button>
       </div>
@@ -92,6 +100,7 @@ export default function Panel() {
         {tab === "entregadores" && <CouriersTab data={data} refresh={refresh} />}
         {tab === "clientes" && <CustomersTab data={data} refresh={refresh} />}
         {tab === "cardapio" && <MenuTab data={data} refresh={refresh} />}
+        {tab === "marca" && <BrandTab data={data} refresh={refresh} onLive={setLive} />}
         {tab === "conta" && <AccountTab data={data} refresh={refresh} />}
       </>}
     </main>

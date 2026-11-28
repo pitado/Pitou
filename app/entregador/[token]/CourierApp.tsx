@@ -1,9 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Check, LocateFixed, Lock, MapPin, Navigation, Phone } from "lucide-react";
 import Art from "../../components/Art";
 import PitouLogo from "../../components/PitouLogo";
+import BrandLogo from "../../components/BrandLogo";
+import BrandFont from "../../components/BrandFont";
+import { brandStyle, type Theme } from "../../../lib/brand";
 import { api, brl, mapsLinks, phone, statusLabel, time, toPoint } from "../../components/client";
 import Radar, { bearingDeg, distanceText } from "../../components/Radar";
 import { distanceMeters } from "../../../lib/geo";
@@ -14,7 +17,7 @@ type Order = {
   status: "preparing" | "on_route" | "arrived"; customer_ready: boolean; total_amount: number | null; cashback_used: number; created_at: string;
   code_attempts_left?: number;
 };
-type Data = { courier: { name: string; establishment_name: string; establishment_phone: string | null }; orders: Order[]; today: { delivered: number } };
+type Data = { courier: { name: string; establishment_name: string; establishment_phone: string | null; logo_url: string | null; brand_color: string | null; theme: Theme | null }; orders: Order[]; today: { delivered: number } };
 type Gps = { state: "off" | "starting" | "on" | "error"; accuracy?: number; sentAt?: number; message?: string };
 type WakeLock = { release: () => Promise<void> };
 const SEND_EVERY_MS = 8000;
@@ -111,9 +114,9 @@ export default function CourierApp({ token }: { token: string }) {
     {error ? <p className="pt-error" role="alert">{error}</p> : <p className="pt-muted">Carregando suas entregas…</p>}
   </div></main>;
 
-  return <main className="pt"><div className="pt-narrow">
+  return <main className="pt" style={brandStyle(data.courier.brand_color, data.courier.theme) as CSSProperties}><BrandFont theme={data.courier.theme} /><div className="pt-narrow">
     <div className="pt-brand-head">
-      <span className="pt-grow"><PitouLogo size={32} /></span>
+      <span className="pt-grow"><BrandLogo logo={data.courier.logo_url} name={data.courier.establishment_name} size={32} /></span>
       <span className={"pt-badge " + (gps.state === "on" ? "on_route" : "")}>{gps.state === "on" ? "Localização ao vivo" : "Localização desligada"}</span>
     </div>
     <div className="pt-hero-card">

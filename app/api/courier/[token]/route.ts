@@ -11,7 +11,7 @@ async function courierFor(token: string) {
   if (!validAccessToken(token)) return null;
   const rows = await db().query(
     `SELECT c.id,c.name,c.vehicle_type,e.name AS establishment_name,e.address AS establishment_address,e.phone AS establishment_phone,
-       e.latitude AS establishment_latitude,e.longitude AS establishment_longitude,e.logo_url
+       e.latitude AS establishment_latitude,e.longitude AS establishment_longitude,e.logo_url,e.brand_color,e.theme
      FROM courier_access_tokens t JOIN couriers c ON c.id=t.courier_id JOIN establishments e ON e.id=c.establishment_id
      WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND c.active=true LIMIT 1`, [await hashToken(token)]);
   return rows[0] || null;

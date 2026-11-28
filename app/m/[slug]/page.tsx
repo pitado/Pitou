@@ -7,32 +7,28 @@ import { accessFor, billingColumns } from "../../../lib/billing";
 import MenuView, { type MenuProduct } from "./MenuView";
 import "../../app.css";
 import { jsonLd, siteUrl } from "../../../lib/seo";
+import { brandStyle, inkFor, type Theme } from "../../../lib/brand";
+import BrandFont from "../../components/BrandFont";
 
 export const dynamic = "force-dynamic";
 
-/** Texto escuro sobre cores de marca claras (ex.: verde-limão), branco sobre as escuras. */
-function inkFor(hex: string | null) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
-  if (!m) return "#fff";
-  const n = parseInt(m[1], 16);
-  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map(v => { const c = v / 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
-  return .2126 * r + .7152 * g + .0722 * b > .4 ? "#0B1208" : "#fff";
-}
+// A logo enviada pelo painel tem caminho relativo (/api/logo/…): vira endereço completo para buscadores e redes sociais.
+const absolute = (url: string) => new URL(url, siteUrl).toString();
 
-type Establishment = { id: string; name: string; logo_url: string | null; brand_color: string | null; menu_description: string | null; phone: string | null; address: string | null };
+type Establishment = { id: string; name: string; logo_url: string | null; brand_color: string | null; theme: Theme | null; menu_description: string | null; phone: string | null; address: string | null };
 
 const load = cache(async (slug: string) => {
   if (!validSlug(slug)) return null;
   const sql = db();
   const rows = await sql.query(
-    `SELECT e.id,e.name,e.logo_url,e.brand_color,e.menu_description,e.phone,e.address,${billingColumns},
+    `SELECT e.id,e.name,e.logo_url,e.brand_color,e.theme,e.menu_description,e.phone,e.address,${billingColumns},
        (SELECT u.email FROM establishment_users u WHERE u.establishment_id=e.id AND u.role='owner' ORDER BY u.created_at LIMIT 1) AS owner_email
      FROM establishments e WHERE e.slug=$1 AND e.menu_enabled=true LIMIT 1`, [slug]);
   const row = rows[0];
   // Cardápio só fica no ar enquanto a assinatura (ou teste/cortesia) estiver ativa.
   if (!row || !accessFor(row as never, String(row.owner_email || "")).active) return null;
   const establishment: Establishment = {
-    id: row.id, name: row.name, logo_url: row.logo_url, brand_color: row.brand_color,
+    id: row.id, name: row.name, logo_url: row.logo_url, brand_color: row.brand_color, theme: row.theme,
     menu_description: row.menu_description, phone: row.phone, address: row.address,
   };
   const products = await sql.query(
@@ -53,7 +49,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       title: `${data.establishment.name} · Cardápio`,
       description: data.establishment.menu_description || `Cardápio de ${data.establishment.name}`,
       url: `/m/${(await params).slug}`,
-      ...(data.establishment.logo_url ? { images: [{ url: data.establishment.logo_url, alt: "Logo " + data.establishment.name }] } : {}),
+      ...(data.establishment.logo_url ? { images: [{ url: absolute(data.establishment.logo_url), alt: "Logo " + data.establishment.name }] } : {}),
     },
     robots: { index: true, follow: true },
   };
@@ -70,7 +66,7 @@ export default async function MenuPage({ params }: { params: Promise<{ slug: str
     "@type": "Restaurant",
     name: e.name,
     url: `${siteUrl}/m/${slug}`,
-    ...(e.logo_url ? { image: e.logo_url } : {}),
+    ...(e.logo_url ? { image: absolute(e.logo_url) } : {}),
     ...(e.menu_description ? { description: e.menu_description } : {}),
     ...(e.phone ? { telephone: e.phone } : {}),
     ...(e.address ? { address: e.address } : {}),
@@ -86,7 +82,8 @@ export default async function MenuPage({ params }: { params: Promise<{ slug: str
       })),
     },
   };
-  return <main className="pt" style={{ ["--brand" as string]: e.brand_color || "#141414", ["--brand-ink" as string]: inkFor(e.brand_color || "#141414") }}>
+  return <main className="pt" style={{ ...brandStyle(e.brand_color, e.theme), ["--brand" as string]: e.brand_color || "#141414", ["--brand-ink" as string]: inkFor(e.brand_color || "#141414") }}>
+    <BrandFont theme={e.theme} />
     <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
     <header className="pt-menu-hero">
       <div className="pt-menu-hero-inner">

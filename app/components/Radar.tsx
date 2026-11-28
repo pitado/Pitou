@@ -20,7 +20,7 @@ function pill(x: number, y: number, text: string, tone: "dark" | "lime" = "dark"
   const left = Math.min(Math.max(x - w / 2, 10), W - w - 10);
   return <g>
     <rect x={left} y={y - 17} width={w} height={34} rx={17}
-      fill={tone === "lime" ? "#C3EA5C" : "#080A10"} fillOpacity={tone === "lime" ? 1 : .92}
+      fill={tone === "lime" ? "currentColor" : "#080A10"} fillOpacity={tone === "lime" ? 1 : .92}
       stroke={tone === "lime" ? "none" : "#fff"} strokeOpacity=".12" />
     <text x={left + w / 2} y={y + 6} textAnchor="middle" fontSize="16" fontWeight="700"
       fill={tone === "lime" ? "#0B1208" : "#F3F5FA"}>{text}</text>
@@ -59,7 +59,7 @@ export default function Radar({ distance, centerLabel = "Você", dotLabel, beari
   const courierLabelY = below ? y + 48 : y - 46;
   const centerLabelY = y > CY ? CY - 44 : CY + 46;
 
-  return <svg className="pt-radar" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Mapa de chegada: ${label}`} fontFamily="var(--p-body)">
+  return <svg className="pt-radar" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Mapa de chegada: ${label}`} fontFamily="var(--p-body)" style={{ color: "var(--lime, #C3EA5C)" }}>
     <style>{`
       .pt-radar{border-radius:24px}
       .pt-radar .pt-radar-pulse{transform-origin:center;transform-box:fill-box;animation:pt-radar-pulse 2.4s ease-out infinite}
@@ -71,14 +71,14 @@ export default function Radar({ distance, centerLabel = "Você", dotLabel, beari
     <defs>
       <clipPath id="pt-radar-clip"><rect width={W} height={H} rx="24" /></clipPath>
       <radialGradient id="pt-radar-glow" cx={CX / W} cy={CY / H} r=".55">
-        <stop offset="0" stopColor="#C3EA5C" stopOpacity=".16" />
-        <stop offset="1" stopColor="#C3EA5C" stopOpacity="0" />
+        <stop offset="0" stopColor="currentColor" stopOpacity=".16" />
+        <stop offset="1" stopColor="currentColor" stopOpacity="0" />
       </radialGradient>
     </defs>
     <g clipPath="url(#pt-radar-clip)">
       {/* Quarteirões */}
       <rect width={W} height={H} fill="#11151E" />
-      <rect x="352" y="196" width="140" height="150" rx="18" fill="#C3EA5C" fillOpacity=".07" />
+      <rect x="352" y="196" width="140" height="150" rx="18" fill="currentColor" fillOpacity=".07" />
       <rect x="-30" y="-30" width="110" height="96" rx="18" fill="#FFD25A" fillOpacity=".05" />
       {/* Ruas */}
       <g stroke="#1C2230" strokeLinecap="round">
@@ -87,22 +87,22 @@ export default function Radar({ distance, centerLabel = "Você", dotLabel, beari
       </g>
       <rect width={W} height={H} fill="url(#pt-radar-glow)" />
       {/* Zona de entrega */}
-      <circle cx={CX} cy={CY} r={radii[0]} fill="#C3EA5C" fillOpacity=".08" stroke="#C3EA5C" strokeOpacity=".55" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" />
-      <circle className="pt-radar-pulse" cx={CX} cy={CY} r="16" fill="none" stroke="#C3EA5C" strokeWidth="2.5" />
+      <circle cx={CX} cy={CY} r={radii[0]} fill="currentColor" fillOpacity=".08" stroke="currentColor" strokeOpacity=".55" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" />
+      <circle className="pt-radar-pulse" cx={CX} cy={CY} r="16" fill="none" stroke="currentColor" strokeWidth="2.5" />
       {/* Rota */}
       {d != null && <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         <path d={route} stroke="#080A10" strokeWidth="16" strokeOpacity=".7" />
-        <path d={route} stroke="#C3EA5C" strokeWidth="9" />
+        <path d={route} stroke="currentColor" strokeWidth="9" />
         <path className="pt-radar-flow" d={route} stroke="#0B1208" strokeOpacity=".35" strokeWidth="3" strokeDasharray="0.1 12" />
       </g>}
       {/* Destino: o ponto final da rota, como na logo */}
-      <circle cx={CX} cy={CY} r="17" fill="#080A10" stroke="#C3EA5C" strokeWidth="4.5" />
-      <circle cx={CX} cy={CY} r="7" fill="#C3EA5C" />
+      <circle cx={CX} cy={CY} r="17" fill="#080A10" stroke="currentColor" strokeWidth="4.5" />
+      <circle cx={CX} cy={CY} r="7" fill="currentColor" />
       {pill(CX, centerLabelY, centerLabel)}
       {/* Entregador */}
       <g transform={`translate(${x} ${y})`}>
-        <circle r="28" fill="#C3EA5C" fillOpacity=".18" />
-        <circle r="19" fill="#C3EA5C" stroke="#080A10" strokeWidth="3" />
+        <circle r="28" fill="currentColor" fillOpacity=".18" />
+        <circle r="19" fill="currentColor" stroke="#080A10" strokeWidth="3" />
         <path d="M0 -9 L8 8 L0 4 L-8 8 Z" fill="#0B1208" strokeLinejoin="round" transform={`rotate(${heading})`} />
       </g>
       {pill(x, courierLabelY, dotLabel, "lime")}

@@ -5,6 +5,7 @@ import { withAccount } from "../../../../lib/panel";
 import { validSlug } from "../../../../lib/slug";
 import { pricing } from "../../../pricing";
 import { monthlyAmount, updatePreapproval } from "../../../../lib/billing";
+import { cleanTheme } from "../../../../lib/brand";
 
 export const runtime = "nodejs";
 
@@ -53,6 +54,14 @@ export async function PATCH(req: Request) {
       if (color && !/^#[0-9a-fA-F]{6}$/.test(color)) return fail("Cor inválida");
       set("brand_color", color || null);
     }
+    if ("theme" in body) {
+      // A imagem de fundo só muda pelo envio de imagem; aqui mantém a que já está salva.
+      const current = await sql.query("SELECT theme FROM establishments WHERE id=$1", [eid]);
+      const saved = cleanTheme(current[0]?.theme);
+      const next = { ...cleanTheme(body.theme), ...(saved.bg_image ? { bg_image: saved.bg_image } : {}) };
+      set("theme", JSON.stringify(next));
+    }
+    if ("customer_message" in body) set("customer_message", text(body.customer_message, 200) || null);
     if ("menu_description" in body) set("menu_description", text(body.menu_description, 300) || null);
     if ("menu_enabled" in body) set("menu_enabled", Boolean(body.menu_enabled));
     if ("cashback_percent" in body) {

@@ -53,8 +53,7 @@ export default function MenuTab({ data, refresh }: { data: Overview; refresh: ()
       </div> : <p className="pt-notice">Você pode montar o cardápio agora. Ele fica público no seu link quando o adicional estiver ativo.</p>}
       <form className="pt-form-grid pt-menu-look" style={{ alignItems: "end" }} onSubmit={ev => { ev.preventDefault(); settings(Object.fromEntries(new FormData(ev.currentTarget))); }}>
         <label className="pt-field"><span>Endereço do link</span><input name="slug" defaultValue={e.slug || ""} pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" title="Letras minúsculas, números e hífen" /></label>
-        <label className="pt-field"><span>Logo (link https da imagem)</span><input name="logo_url" type="url" defaultValue={e.logo_url || ""} placeholder="https://…" /></label>
-        <label className="pt-field"><span>Cor da marca</span><input name="brand_color" type="color" defaultValue={e.brand_color || "#141414"} style={{ padding: 4 }} /></label>
+        <p className="pt-small pt-muted" style={{ alignSelf: "center" }}>A logo e a cor do cardápio ficam na aba <b>Sua marca</b>.</p>
         <label className="pt-field" style={{ gridColumn: "1 / -1" }}><span>Descrição curta</span><input name="menu_description" defaultValue={e.menu_description || ""} maxLength={300} placeholder="Ex.: Hambúrgueres artesanais. Entregamos das 18h às 23h." /></label>
         <button className="pt-btn pt-btn-light" disabled={busy}>Salvar aparência</button>
       </form>

@@ -1,6 +1,8 @@
+import type { Theme } from "../../lib/brand";
+
 export type Establishment = {
   id: string; name: string; slug: string | null; phone: string | null; address: string | null;
-  latitude: number | null; longitude: number | null; logo_url: string | null; brand_color: string | null;
+  latitude: number | null; longitude: number | null; logo_url: string | null; brand_color: string | null; customer_message: string | null; theme: Theme;
   menu_description: string | null; menu_enabled: boolean; extra_couriers: number;
   cashback_percent: number; cashback_min_order: number;
 };
