@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent, type KeyboardEvent } from "react";
 import { ImageUp, Phone, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "../components/client";
 import BrandLogo from "../components/BrandLogo";
@@ -61,12 +61,12 @@ function fromHSV({ h, s, v }: HSV) {
 function ColorWheel({ hsv, change, label }: { hsv: HSV; change: (hsv: HSV) => void; label: string }) {
   const { h, s, v } = hsv;
   const angle = h * Math.PI / 180;
-  const pick = (ev: PointerEvent<HTMLButtonElement>) => {
+  const pick = (ev: PointerEvent<HTMLButtonElement>, initial = false) => {
     const rect = ev.currentTarget.getBoundingClientRect();
     const x = (ev.clientX - rect.left - rect.width / 2) / (rect.width / 2);
     const y = (ev.clientY - rect.top - rect.height / 2) / (rect.height / 2);
     const radius = Math.hypot(x, y);
-    change({ h: radius < .005 ? h : (Math.atan2(y, x) * 180 / Math.PI + 360) % 360, s: clamp(radius), v });
+    change({ h: radius < .005 ? h : (Math.atan2(y, x) * 180 / Math.PI + 360) % 360, s: clamp(radius), v: initial && v < .12 ? .9 : v });
   };
   function keys(ev: KeyboardEvent<HTMLButtonElement>) {
     const step = ev.shiftKey ? 15 : 3;
@@ -81,18 +81,17 @@ function ColorWheel({ hsv, change, label }: { hsv: HSV; change: (hsv: HSV) => vo
   }
   return <div className="pt-color-wheel-controls">
     <button type="button" className="pt-color-wheel" aria-label={label + ": roda de cores. Setas esquerda e direita ajustam o tom; cima e baixo ajustam a saturação."}
-      onPointerDown={ev => { if (ev.button !== 0) return; ev.currentTarget.setPointerCapture(ev.pointerId); pick(ev); }}
+      onPointerDown={ev => { if (ev.button !== 0) return; ev.currentTarget.setPointerCapture(ev.pointerId); pick(ev, true); }}
       onPointerMove={ev => { if (ev.currentTarget.hasPointerCapture(ev.pointerId)) pick(ev); }}
       onKeyDown={keys}>
-      <span className="pt-color-wheel-shade" style={{ opacity: 1 - v }} aria-hidden="true" />
-      <span className="pt-color-wheel-marker" style={{ left: (50 + 50 * s * Math.cos(angle)) + "%", top: (50 + 50 * s * Math.sin(angle)) + "%", background: fromHSV(hsv) }} aria-hidden="true" />
+      <span className="pt-color-wheel-marker" style={{ left: (50 + 50 * s * Math.cos(angle)) + "%", top: (50 + 50 * s * Math.sin(angle)) + "%", background: fromHSV({ h, s, v: 1 }) }} aria-hidden="true" />
     </button>
     <label className="pt-color-brightness">
       <span className="pt-between"><span>Luminosidade</span><span>{Math.round(v * 100)}%</span></span>
       <input type="range" min={0} max={100} value={Math.round(v * 100)} onChange={ev => change({ h, s, v: Number(ev.target.value) / 100 })}
-        style={{ "--pt-bright-color": fromHSV({ h, s, v: 1 }) } as CSSProperties} />
+        style={{ "--pt-bright-color": fromHSV({ h, s, v: 1 }), "--pt-current-color": fromHSV(hsv) } as CSSProperties} />
     </label>
-    <div className="pt-row pt-small"><i className="pt-color-current" style={{ background: fromHSV(hsv) }} aria-hidden="true" /><span>{fromHSV(hsv)}</span></div>
+    <div className="pt-color-value"><i className="pt-color-current" style={{ background: fromHSV(hsv) }} aria-hidden="true" /><div><span className="pt-muted pt-small">Cor selecionada</span><strong>{fromHSV(hsv)}</strong></div></div>
   </div>;
 }
 
@@ -107,6 +106,31 @@ function Swatches({ colors, value, fallback, onPick, label, defaultLabel }: {
   const pickerId = useId();
   const group = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<CSSProperties>({ visibility: "hidden" });
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      if (!trigger.current || !panel.current) return;
+      const anchor = trigger.current.getBoundingClientRect();
+      const box = panel.current.getBoundingClientRect();
+      const width = Math.min(272, window.innerWidth - 24);
+      const height = box.height;
+      const below = window.innerHeight - anchor.bottom - 12;
+      const above = anchor.top - 12;
+      const top = below >= height + 10 || below >= above ? anchor.bottom + 10 : anchor.top - height - 10;
+      setPosition({
+        width,
+        left: Math.max(12, Math.min(anchor.left + anchor.width / 2 - width / 2, window.innerWidth - width - 12)),
+        top: Math.max(12, Math.min(top, window.innerHeight - height - 12)),
+        visibility: "visible",
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const outside = (ev: globalThis.PointerEvent) => {
@@ -130,13 +154,13 @@ function Swatches({ colors, value, fallback, onPick, label, defaultLabel }: {
       onClick={() => { onPick(c === fallback ? null : c); setHSV(toHSV(c)); }} />)}
     <button ref={trigger} type="button" className="pt-swatch pt-swatch-custom" title="Escolher outra cor"
       aria-label={label + ": outra cor"} aria-expanded={open} aria-controls={pickerId}
-      onClick={() => { if (!open) setHSV(toHSV(current)); setOpen(!open); }} />
+      onClick={() => { if (!open) { setHSV(toHSV(current)); setPosition({ visibility: "hidden" }); } setOpen(!open); }} />
     <input className="pt-input pt-hex" value={hex} maxLength={7} aria-label={label + ": código"} onChange={ev => {
       const v = (ev.target.value.startsWith("#") ? ev.target.value : "#" + ev.target.value).toUpperCase();
       setHex(v);
       if (v.length === 7 && parseHex(v)) { onPick(v === fallback ? null : v); setHSV(toHSV(v)); }
     }} />
-    {open && <div id={pickerId} className="pt-color-wheel-panel">
+    {open && <div ref={panel} id={pickerId} role="dialog" aria-label={label + ": selecionar cor"} className="pt-color-wheel-panel" style={position}>
       <div className="pt-between"><strong>Escolher cor</strong><button type="button" className="pt-btn pt-btn-light pt-btn-sm" onClick={() => { setOpen(false); trigger.current?.focus(); }}>Concluir</button></div>
       <ColorWheel hsv={hsv} change={change} label={label} />
     </div>}
