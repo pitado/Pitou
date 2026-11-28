@@ -312,3 +312,6 @@
 .pt-auth-art .pt-art-pacotes { position: absolute; z-index: 1; right: 4%; bottom: 0; width: min(250px, 30%); }
 .pt-auth-art .pt-art-caixas { position: absolute; z-index: 1; left: 6%; bottom: 0; width: min(340px, 44%); }
 .pt-hero-card .pt-art-pacotes { right: 0; }
+
+/* Tela de entrar: a ilustração da sacola não encosta na borda arredondada. */
+.pt-auth-art .pt-art-box { right: 5%; width: min(300px, 36%); }
