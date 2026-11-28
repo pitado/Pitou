@@ -29,5 +29,8 @@ export async function POST(req: Request) {
     const res = NextResponse.json({ ok: true }, { headers: privateHeaders });
     await startSession(res, String(users[0].id));
     return res;
-  } catch { return fail("Serviço indisponível. Tente novamente.", 503); }
+  } catch (err) {
+    console.error("login: falha ao falar com o banco", err);
+    return fail("Serviço indisponível. Tente novamente.", 503);
+  }
 }

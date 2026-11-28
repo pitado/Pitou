@@ -482,3 +482,12 @@
   .lp-hero-art > .lp-float { z-index: 3; }
 }
 .lp-phone-cta { white-space: nowrap; }
+
+/* Os três celulares de "Um pedido, três telas" com a mesma altura: a proporção do aparelho manda,
+   e a tela do cliente fica um pouco mais compacta para caber sem esticar a moldura. */
+.lp-three-card > .lp-phone { min-height: 0; }
+.lp-three-card > .lp-phone-compact .lp-eta:not(.lp-eta-courier) { min-height: 0; padding: 12px 14px; }
+.lp-three-card > .lp-phone-compact .lp-eta:not(.lp-eta-courier) b { font-size: 40px; }
+.lp-three-card > .lp-phone-compact .lp-eta-hand { width: 44%; }
+.lp-three-card > .lp-phone-compact .lp-mini { padding: 8px 10px; }
+.lp-three-card > .lp-phone-compact .lp-track { padding: 8px 10px; }
