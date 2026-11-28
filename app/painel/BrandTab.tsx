@@ -6,7 +6,7 @@ import { api } from "../components/client";
 import BrandLogo from "../components/BrandLogo";
 import BrandFont from "../components/BrandFont";
 import {
-  bgPresets, brandPresets, brandStyle, cleanTheme, cornerStyles, fonts, parseHex, patterns, PITOU_BG, PITOU_LIME,
+  bgPresets, brandPresets, brandStyle, cleanTheme, cornerStyles, deliveryPatterns, deliveryPatternPreview, isDeliveryPattern, fonts, parseHex, patterns, PITOU_BG, PITOU_LIME,
   type Corners, type FontKey, type Pattern, type Theme,
 } from "../../lib/brand";
 import type { Overview } from "./types";
@@ -141,6 +141,12 @@ export default function BrandTab({ data, refresh, onLive }: {
     onDragLeave: () => setOver(""),
     onDrop: (ev: React.DragEvent) => { ev.preventDefault(); setOver(""); upload(kind, ev.dataTransfer.files?.[0]); },
   });
+  const currentPattern = theme.pattern || "none";
+  // Quem já usa uma estampa clássica pode mantê-la; os novos temas mostram os modelos de delivery.
+  const backgroundPatterns = {
+    none: patterns.none, ...deliveryPatterns,
+    ...(!isDeliveryPattern(currentPattern) && currentPattern !== "none" ? { [currentPattern]: patterns[currentPattern] } : {}),
+  } as Record<Pattern, string>;
   const custom = Boolean(color) || Object.keys(cleanTheme({ ...theme, bg_image: null })).length > 0;
 
   return <div className="pt-brand-grid">
@@ -182,13 +188,13 @@ export default function BrandTab({ data, refresh, onLive }: {
         <div className="pt-field"><span>Cor do fundo (escuro ou claro, os textos se ajustam sozinhos)</span></div>
         <Swatches colors={bgPresets} value={theme.bg || null} fallback={PITOU_BG} label="Cor do fundo" defaultLabel="Fundo escuro do Pitou (padrão)" onPick={c => update({ bg: c })} />
         <div className="pt-field"><span>Estampa</span></div>
-        <Choice options={patterns} value={theme.pattern || "none"} label="Estampa do fundo" onPick={(p: Pattern) => update({ pattern: p })}
-          render={(key, text) => <><i className="pt-pattern-dot" style={brandStyle(null, { bg: theme.bg, pattern: key }) as CSSProperties} aria-hidden="true" />{text}</>} />
-        <div className="pt-field"><span>Imagem de fundo (foto da loja, do prato, uma textura…)</span></div>
+        <Choice options={backgroundPatterns} value={currentPattern} label="Estampa do fundo" onPick={(p: Pattern) => update({ pattern: p })}
+          render={(key, text) => <><i className="pt-pattern-dot" data-delivery={isDeliveryPattern(key) ? "" : undefined} style={{ ...brandStyle(null, { bg: theme.bg, pattern: key }), ...deliveryPatternPreview(key, theme.bg) } as CSSProperties} aria-hidden="true" />{text}</>} />
+        <div className="pt-field"><span>Imagem de fundo própria</span></div>
         <div className="pt-logo-drop" {...drop("fundo")}>
           <div className="pt-logo-box pt-bg-box" style={theme.bg_image ? { backgroundImage: `url("${theme.bg_image}")` } : undefined}>{!theme.bg_image && <ImageUp size={22} aria-hidden="true" />}</div>
           <div className="pt-stack pt-grow" style={{ gap: 8 }}>
-            <p className="pt-small pt-muted">Fica atrás de tudo, com um véu da cor do fundo para o texto continuar fácil de ler.</p>
+            <p className="pt-small pt-muted">Envie uma foto da loja, de um prato ou uma textura da sua marca. A imagem fica atrás de tudo, com um véu da cor do fundo para manter os textos legíveis.</p>
             <div className="pt-row">
               <button type="button" className="pt-btn pt-btn-light pt-btn-sm" disabled={!!busy} onClick={() => files.fundo.current?.click()}><ImageUp size={16} /> {busy === "fundo" ? "Enviando…" : theme.bg_image ? "Trocar imagem" : "Enviar imagem"}</button>
               {theme.bg_image && <button type="button" className="pt-btn pt-btn-danger pt-btn-sm" disabled={!!busy} onClick={() => remove("fundo")}><Trash2 size={16} /> Remover</button>}

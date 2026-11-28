@@ -35,8 +35,19 @@ export function inkFor(hex: string | null | undefined) {
 
 // ---------- Opções da aba "Sua marca" ----------
 
+export const deliveryPatterns = {
+  food: "Comidas",
+  snacks: "Lanches",
+  courier: "Motoboy",
+  map: "Mapa",
+  packaging: "Embalagens",
+} as const;
+
 export const patterns = {
   none: "Liso",
+  ...deliveryPatterns,
+  // Compatibilidade com os temas clássicos que já foram salvos.
+
   dots: "Bolinhas",
   grid: "Quadriculado",
   stripes: "Listras",
@@ -71,7 +82,7 @@ export function cleanTheme(raw: unknown): Theme {
   const t = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const out: Theme = {};
   if (typeof t.bg === "string" && parseHex(t.bg)) out.bg = t.bg.toUpperCase();
-  if (typeof t.pattern === "string" && t.pattern in patterns && t.pattern !== "none") out.pattern = t.pattern as Pattern;
+  if (typeof t.pattern === "string" && Object.prototype.hasOwnProperty.call(patterns, t.pattern) && t.pattern !== "none") out.pattern = t.pattern as Pattern;
   if (typeof t.font === "string" && t.font in fonts && t.font !== "pitou") out.font = t.font as FontKey;
   if (typeof t.corners === "string" && t.corners in cornerStyles && t.corners !== "round") out.corners = t.corners as Corners;
   if (typeof t.bg_image === "string" && /^\/api\/marca\/[0-9a-f-]{36}\/fundo\?v=[a-z0-9]+$/.test(t.bg_image)) out.bg_image = t.bg_image;
@@ -91,7 +102,55 @@ function accentOn(color: RGB, bg: RGB) {
   return out;
 }
 
+// Estampas vetoriais originais, sem imagens externas e sem depender de fontes.
+// Todos os desenhos usam a mesma linguagem de ícones lineares do painel.
+type DeliveryPattern = keyof typeof deliveryPatterns;
+const motifs: Record<DeliveryPattern, [string, string]> = {
+  food: [
+    '<path d="M4 19 12 3l8 16c-5 3-11 3-16 0Z"/><path d="M5.5 16.5c4.5 2.3 8.5 2.3 13 0"/><circle cx="12" cy="10" r="1.2"/><circle cx="9.5" cy="14" r=".9"/><circle cx="15" cy="14" r=".9"/>',
+    '<path d="M3 17h18M5 15a7 7 0 0 1 14 0M12 6V4M2 20h20"/><path d="M11 4h2"/>',
+  ],
+  snacks: [
+    '<path d="M3 11h18a9 9 0 0 0-18 0ZM3 14h18M4 17h16a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3ZM9 7h.01M15 7h.01"/>',
+    '<path d="M6 8h12l-1.5 13h-9L6 8ZM5 8h14M13 8l2-5 4-1M8 12h8"/>',
+  ],
+  courier: [
+    '<circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 18h5l3-5 4 5M14 13l-2-5h4M3 12h6l3 3M2 8h6v4H2z"/><path d="M0 15h2"/>',
+    '<path d="M3 6h8M1 10h7M4 14h5M11 17h8l3-5M12 7l4 3 4-3"/><circle cx="15" cy="4" r="2"/><circle cx="12" cy="20" r="2"/><circle cx="20" cy="20" r="2"/>',
+  ],
+  map: [
+    '<path d="M12 21s-7-6-7-12a7 7 0 1 1 14 0c0 6-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/>',
+    '<circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/><path stroke-dasharray="3 3" d="M6 19h3a4 4 0 0 0 0-8H8a3 3 0 0 1 0-6h10"/>',
+  ],
+  packaging: [
+    '<path d="M5 8h14l2 13H3L5 8Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4M10 15h4M12 13v4"/>',
+    '<path d="m3 10 9-5 9 5-9 5-9-5ZM3 10v8l9 4 9-4v-8M12 15v7M7 7.5l10 5.5"/>',
+  ],
+};
+
+export function isDeliveryPattern(p: Pattern): p is DeliveryPattern {
+  return Object.prototype.hasOwnProperty.call(deliveryPatterns, p);
+}
+
+function vectorPattern(p: DeliveryPattern, ink: string, preview = false) {
+  const [first, second] = motifs[p];
+  const content = preview
+    ? '<g transform="translate(4 4)">' + first + '</g>'
+    : '<g transform="translate(12 12) rotate(-12 12 12)">' + first + '</g><g transform="translate(60 58) rotate(12 12 12)">' + second + '</g>';
+  const side = preview ? 32 : 96;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + side + ' ' + side + '" width="' + side + '" height="' + side + '" fill="none" stroke="' + ink + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="' + (preview ? '.8' : '.18') + '">' + content + '</svg>';
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+}
+
+/** Amostra ampliada apenas no seletor; a estampa da página continua discreta. */
+export function deliveryPatternPreview(p: Pattern, bg?: string | null): Record<string, string> {
+  if (!isDeliveryPattern(p)) return {};
+  const light = luminance(parseHex(bg) || parseHex(PITOU_BG)!) > .4;
+  return { backgroundImage: vectorPattern(p, light ? "#0A0E19" : "#FFFFFF", true), backgroundPosition: "center", backgroundRepeat: "no-repeat" };
+}
+
 function patternLayer(p: Pattern, ink: string): { image: string; size: string } {
+  if (isDeliveryPattern(p)) return { image: vectorPattern(p, ink), size: "96px 96px" };
   const c = `color-mix(in srgb, ${ink} 14%, transparent)`;
   switch (p) {
     case "dots": return { image: `radial-gradient(${c} 2.2px, transparent 2.6px)`, size: "22px 22px" };

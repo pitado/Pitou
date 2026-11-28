@@ -103,6 +103,18 @@ await step("Cardápio usa a logo (endereço completo no JSON-LD)", async () => {
   assert.ok(html.includes("--p-lime"), "cor aplicada");
   assert.ok(html.includes("fonts.googleapis.com/css2?family=Pacifico"), "fonte carregada");
 });
+await step("Estampas de delivery são aceitas e preservam o fundo enviado", async () => {
+  const before = (await owner("/api/painel")).data.establishment.theme;
+  for (const pattern of ["food", "snacks", "courier", "map", "packaging"]) {
+    const save = await owner("/api/painel/settings", { method: "PATCH", body: { theme: { ...before, pattern } } });
+    assert.equal(save.status, 200);
+    const t = (await owner("/api/painel")).data.establishment.theme;
+    assert.equal(t.pattern, pattern);
+    assert.equal(t.bg_image, before.bg_image);
+    assert.equal((await anon(`/api/tracking/${tracking}`)).data.order.theme.pattern, pattern);
+    assert.equal((await anon(`/api/courier/${courierToken}`)).data.courier.theme.pattern, pattern);
+  }
+});
 await step("Remove a logo e volta o padrão", async () => {
   assert.equal((await owner("/api/painel/marca?kind=logo", { method: "DELETE" })).status, 200);
   assert.equal((await owner("/api/painel/marca?kind=fundo", { method: "DELETE" })).status, 200);
