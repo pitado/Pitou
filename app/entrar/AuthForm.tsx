@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, ShieldCheck } from "lucide-react";
+import { Check, Gift, Plus, ShieldCheck } from "lucide-react";
 import Art from "../components/Art";
 import PitouLogo from "../components/PitouLogo";
 import { api } from "../components/client";
@@ -72,16 +72,34 @@ export default function AuthForm({ initialMode }: { initialMode: Mode }) {
       </div></div>
     </div>
     <aside className="pt-auth-art" aria-label="Sobre o Pitou">
-      <svg className="pt-auth-rings" viewBox="0 0 700 868" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#0B1208" strokeOpacity=".09" strokeWidth="2"><circle cx="480" cy="640" r="170" /><circle cx="480" cy="640" r="290" /><circle cx="480" cy="640" r="410" /></g></svg>
+      <svg className="pt-auth-rings" viewBox="0 0 700 868" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#0B1208" strokeOpacity=".08" strokeWidth="2"><circle cx="520" cy="470" r="190" /><circle cx="520" cy="470" r="320" /><circle cx="520" cy="470" r="450" /></g></svg>
       <div className="pt-auth-art-copy">
-        <h2>Suas entregas sob controle, do pedido à porta do cliente.</h2>
+        <span className="pt-auth-kicker">{mode === "login" ? "Painel do estabelecimento" : `Plano único · R$ ${pricing.base}/mês`}</span>
+        <h2>{mode === "login" ? "Suas entregas sob controle, do pedido à porta." : "Seu painel de entregas pronto em minutos."}</h2>
         <ul>
-          {["Entregadores e pedidos em um só painel", "Cliente acompanha sem instalar aplicativo", "Cashback que traz o cliente de volta"].map(item => <li key={item}><span><Check size={14} strokeWidth={3} /></span>{item}</li>)}
+          {["Entregadores e pedidos em um só painel", "Cliente acompanha sem instalar aplicativo", "Cashback que traz o cliente de volta"].map(item => <li key={item}><span><Check size={13} strokeWidth={3} /></span>{item}</li>)}
         </ul>
       </div>
       <div className="pt-auth-stage">
-        <Art name="caixas" />
-        <div className="pt-auth-float"><i><ShieldCheck size={20} aria-hidden="true" /></i><b>Entrega acompanhada</b><small>Ao vivo, do preparo à porta</small></div>
+        <Art name="caixas" label={false} />
+      </div>
+      <div className="pt-auth-device-wrap" aria-hidden="true">
+        <div className="pt-device">
+          <div className="pt-device-top"><PitouLogo size={18} /><span className="pt-device-live">Ao vivo</span></div>
+          <div className="pt-device-title"><small>Hoje</small><b>32 pedidos</b></div>
+          <div className="pt-device-route">
+            <svg viewBox="0 0 220 92" preserveAspectRatio="none"><path d="M14 80 L14 56 L70 56 L70 30 L150 30 L150 14 L206 14" fill="none" stroke="#0B1208" strokeOpacity=".2" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /><path d="M14 80 L14 56 L70 56 L70 30 L118 30" fill="none" stroke="#0B1208" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>
+            <i className="pt-device-pin pt-device-pin-a" /><i className="pt-device-pin pt-device-pin-b" /><span><small>Lucas · #1042</small><b>8 min</b></span>
+          </div>
+          <ul className="pt-device-orders">
+            <li data-s="rota"><i>J</i><span><b>Juliana</b><small>#1042 · 2,3 km</small></span><em>Em rota</em></li>
+            <li data-s="ok"><i>M</i><span><b>Marcos</b><small>#1041 · código ok</small></span><em>Entregue</em></li>
+            <li data-s="prep"><i>A</i><span><b>Ana</b><small>#1043 · R$ 52,90</small></span><em>Preparo</em></li>
+          </ul>
+          <div className="pt-device-cta">Novo pedido <span><Plus size={14} strokeWidth={3} /></span></div>
+        </div>
+        <div className="pt-auth-float pt-auth-float-code"><i><ShieldCheck size={18} /></i><span><b>Entrega confirmada</b><small>Código 4821 conferido</small></span></div>
+        <div className="pt-auth-float pt-auth-float-cash"><i><Gift size={16} /></i><span><b>+ R$ 3,45</b><small>cashback para Juliana</small></span></div>
       </div>
     </aside>
   </main>;

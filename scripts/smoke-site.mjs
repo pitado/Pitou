@@ -54,7 +54,7 @@ await check("Página de demonstração",async()=>{
 });
 await check("Neon e endpoint de saúde",async()=>{
  const res=await request("/api/health");
- assert.equal(res.status,200);
+ assert.equal(res.status,200,"saúde: "+JSON.stringify(res.body));
  assert.equal(res.body.database,"connected");
 });
 await check("Configuração do mapa não revela a chave",async()=>{
