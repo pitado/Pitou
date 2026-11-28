@@ -5,7 +5,7 @@ import { CreditCard, QrCode, Copy } from "lucide-react";
 import { api, brl } from "../components/client";
 import type { Access } from "./types";
 
-type Pix = { id:string;status:string;amount:number;expiresAt:string;coveredUntil:string|null;hasPayment:boolean;code:string|null;qr:string|null };
+type Pix = { id:string;status:string;amount:number;expiresAt:string;coveredUntil:string|null;extraCouriers:number;menuEnabled:boolean;payerEmail:string;hasPayment:boolean;code:string|null;qr:string|null };
 type Billing = {
   billingMethod:"pix"|"card"|null;
   pix:Pix|null;
@@ -40,8 +40,9 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
     setData(b);
     if (b.billingMethod==="pix") setMethod("pix");
     setPix(old=>old?.id===b.pix?.id && old?.status===b.pix?.status && old?.code ? old : b.pix);
-    setExtra(b.plan.extraCouriers);
-    setMenu(b.plan.menuEnabled);
+    const open=b.pix && ["creating","pending"].includes(b.pix.status)?b.pix:null;
+    setExtra(open?.extraCouriers??b.plan.extraCouriers);
+    setMenu(open?.menuEnabled??b.plan.menuEnabled);
     return b;
   }, []);
 
@@ -98,7 +99,7 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
   async function verify() {
     setBusy(true); setError(""); setNotice("");
     try {
-      if(method==="pix" && pix){const p=await verifyPix();if(p?.status!=="approved")setNotice("Situação do Pix: "+(p?.status==="pending"?"aguardando pagamento":p?.status==="cancelled"||p?.status==="rejected"?"não pago":"aguardando confirmação")+".");return;}
+      if(method==="pix" && pixOpen){const p=await verifyPix();if(p?.status!=="approved")setNotice("Situação do Pix: "+(p?.status==="pending"?"aguardando pagamento":p?.status==="cancelled"||p?.status==="rejected"?"não pago":"aguardando confirmação")+".");return;}
       const r = await api<{ status: string | null }>("/api/painel/billing/sync", { body: {} });
       const b = await load();
       setNotice(r.status === "authorized" ? "Assinatura ativa." : `Situação no Mercado Pago: ${statusText[r.status || ""] || "sem assinatura"}.`);
@@ -125,7 +126,7 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
   const total = Math.round((plan.basePrice + extra * plan.extraCourierPrice + (menu ? plan.menuPrice : 0)) * 100) / 100;
   const pixPaid=data.billingMethod==="pix" && access.reason==="paid";
   const pixOpen=!!pix && ["creating","pending"].includes(pix.status);
-  const cardOpen=sub.exists && ["pending","paused","card_creating","authorized"].includes(sub.status||"");
+  const cardOpen=sub.exists && ["pending","paused","authorized"].includes(sub.status||"");
   const showForm = !active && !pixPaid && access.reason !== "admin" && access.reason !== "exempt";
 
   return <div className="pt-card pt-stack">
@@ -145,13 +146,13 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
         <tr><td>
           <span style={{ display: "block", marginBottom: 6 }}>Entregadores adicionais</span>
           <span className="pt-row" style={{ gap: 8, flexWrap: "nowrap" }}>
-            <button type="button" className="pt-btn pt-btn-light pt-btn-sm" aria-label="Menos um entregador adicional" disabled={busy || extra === 0} onClick={() => setExtra(extra - 1)}>−</button>
+            <button type="button" className="pt-btn pt-btn-light pt-btn-sm" aria-label="Menos um entregador adicional" disabled={busy || pixOpen || extra === 0} onClick={() => setExtra(extra - 1)}>−</button>
             <b>{extra}</b>
-            <button type="button" className="pt-btn pt-btn-light pt-btn-sm" aria-label="Mais um entregador adicional" disabled={busy || extra >= 500} onClick={() => setExtra(extra + 1)}>+</button>
+            <button type="button" className="pt-btn pt-btn-light pt-btn-sm" aria-label="Mais um entregador adicional" disabled={busy || pixOpen || extra >= 500} onClick={() => setExtra(extra + 1)}>+</button>
             <span className="pt-muted">× {brl(plan.extraCourierPrice)}</span>
           </span>
         </td><td className="pt-num">{brl(extra * plan.extraCourierPrice)}</td></tr>
-        <tr><td><label className="pt-row" style={{ gap: 8 }}><input type="checkbox" checked={menu} onChange={e => setMenu(e.target.checked)} /> Menu Digital Próprio</label></td><td className="pt-num">{brl(menu ? plan.menuPrice : 0)}</td></tr>
+        <tr><td><label className="pt-row" style={{ gap: 8 }}><input type="checkbox" checked={menu} disabled={pixOpen} onChange={e => setMenu(e.target.checked)} /> Menu Digital Próprio</label></td><td className="pt-num">{brl(menu ? plan.menuPrice : 0)}</td></tr>
         <tr><td><b>Total por mês</b></td><td className="pt-num"><b>{brl(total)}</b></td></tr>
       </tbody></table></div>
       <div className="pt-field"><span>Forma de pagamento</span></div>
@@ -159,12 +160,12 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
         <button type="button" className="pt-choice" aria-pressed={method==="card"} disabled={busy||pixOpen} onClick={()=>setMethod("card")}><CreditCard size={19}/> Cartão de crédito</button>
         <button type="button" className="pt-choice" aria-pressed={method==="pix"} disabled={busy} onClick={()=>setMethod("pix")}><QrCode size={19}/> Pix</button>
       </div>
-      {method==="pix" && cardOpen && <p className="pt-notice">Cancele a assinatura por cartão pendente antes de gerar um Pix, para evitar duas cobranças.</p>}
+      {cardOpen && !active && <p className="pt-notice">Verifique ou cancele a assinatura por cartão pendente antes de gerar outra cobrança.</p>}
       <label className="pt-field"><span>{method==="pix"?"E-mail do pagador":"E-mail da sua conta Mercado Pago"}</span>
-        <input name="payer_email" type="email" required maxLength={160} defaultValue={sub.payerEmail || data.user.email} autoComplete="email" />
+        <input name="payer_email" type="email" required maxLength={160} key={pixOpen?pix?.id:"email"} defaultValue={(pixOpen?pix?.payerEmail:null)||sub.payerEmail||data.user.email} readOnly={pixOpen} autoComplete="email" />
         {method==="card" && <small className="pt-muted" style={{ fontWeight: 450 }}>Use o mesmo e-mail com que você entra no Mercado Pago.</small>}
       </label>
-      {method==="pix" && !pix?.hasPayment && <label className="pt-field"><span>CPF ou CNPJ do pagador</span><input name="document" inputMode="numeric" autoComplete="off" required maxLength={18} placeholder="CPF ou CNPJ" /><small className="pt-muted">Enviado ao Mercado Pago para gerar a cobrança; não armazenado pelo Pitou.</small></label>}
+      {method==="pix" && !(pix?.status==="pending" && pix.hasPayment) && <label className="pt-field"><span>CPF ou CNPJ do pagador</span><input name="document" inputMode="numeric" autoComplete="off" required maxLength={18} placeholder="CPF ou CNPJ" /><small className="pt-muted">Enviado ao Mercado Pago para gerar a cobrança; não armazenado pelo Pitou.</small></label>}
       {method==="pix" && pix?.status==="pending" && pix.hasPayment && <div className="pt-card pt-stack pt-pix-payment">
         <h3>Pix de {brl(pix.amount)}</h3>
         <p className="pt-muted">Escaneie o QR Code no aplicativo do banco ou copie o código. Válido até {new Date(pix.expiresAt).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}.</p>
@@ -172,9 +173,9 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
         {pix.code && <><input className="pt-input" readOnly value={pix.code} aria-label="Pix Copia e Cola" onFocus={e=>e.currentTarget.select()}/><button type="button" className="pt-btn pt-btn-light" onClick={async()=>{try{await navigator.clipboard.writeText(pix.code!);setNotice("Código Pix copiado.");}catch{setError("Selecione e copie o código no campo acima.");}}}><Copy size={16}/> Copiar código Pix</button></>}
         <p className="pt-small pt-muted">Aguardando confirmação automática do Mercado Pago.</p>
       </div>}
-      {data.paymentsMode === "test" && <p className="pt-small pt-muted">Pagamento em modo de teste: só comprador de teste do Mercado Pago, com cartão de teste. Nenhuma cobrança real é feita.</p>}
+      {data.paymentsMode === "test" && <p className="pt-small pt-muted">Pagamento em modo de teste: use os dados de teste do Mercado Pago. Nenhuma cobrança real é feita.</p>}
       {!data.paymentsConfigured && <p className="pt-error">O pagamento ainda não foi configurado no servidor. Fale com a equipe Pitou.</p>}
-      {!(method==="pix" && pix?.status==="pending" && pix.hasPayment) && <button className="pt-btn" disabled={busy || !data.paymentsConfigured || (method==="pix" && cardOpen)}>{busy?"Processando…":method==="pix"?`Gerar Pix de ${brl(total)}`:`Assinar por ${brl(total)}/mês`}</button>}
+      {!(method==="pix" && pix?.status==="pending" && pix.hasPayment) && <button className="pt-btn" disabled={busy || !data.paymentsConfigured || cardOpen}>{busy?"Processando…":method==="pix"?`Gerar Pix de ${brl(total)}`:`Assinar por ${brl(total)}/mês`}</button>}
       <p className="pt-small pt-muted">{method==="pix"?"Pagamento mensal manual pelo Mercado Pago. Sem cobrança automática: renove ao final do período.":"Cobrança mensal recorrente no cartão pelo Mercado Pago. Sem fidelidade: cancele quando quiser e use até o fim do mês pago."}</p>
     </form>}
 

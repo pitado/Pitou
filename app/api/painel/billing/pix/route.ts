@@ -37,11 +37,11 @@ export async function POST(req: Request) {
         return fail("Existe um Pix em criação. Repita os dados do pagamento anterior.",409);
     } else {
       const rows=await sql.query(`WITH claim AS (
-        UPDATE establishments e SET billing_method='pix',subscription_updated_at=now()
+        UPDATE establishments e SET billing_method='pix',subscription_status='pix_pending',subscription_updated_at=now()
         WHERE e.id=$1 AND (e.paid_until IS NULL OR e.paid_until<=now())
           AND (e.billing_method='pix' OR ((e.mp_preapproval_id IS NULL OR e.subscription_status='cancelled') AND coalesce(e.subscription_status,'') NOT IN ('authorized','pending','paused','card_creating')))
           AND NOT EXISTS(SELECT 1 FROM billing_pix b WHERE b.establishment_id=e.id AND b.status IN ('creating','pending'))
-          AND (SELECT count(*) FROM couriers c WHERE c.establishment_id=e.id AND c.active AND c.demo_session_id IS NULL)<=$2+5
+          AND (SELECT count(*) FROM couriers c WHERE c.establishment_id=e.id AND c.active AND c.demo_session_id IS NULL)<=$2+${pricing.includedCouriers}
         RETURNING e.id
       ) INSERT INTO billing_pix(establishment_id,amount,extra_couriers,menu_enabled,payer_email,expires_at)
       SELECT id,$3,$2,$4,$5,now()+interval '2 hours' FROM claim
@@ -57,7 +57,8 @@ export async function POST(req: Request) {
     } catch (err) {
       // Erros ambíguos mantêm o mesmo identificador para repetir sem duplicar a cobrança.
       if (err instanceof MercadoPagoError && [400,401,403,422].includes(err.status)) {
-        await sql.query("UPDATE billing_pix SET status='rejected' WHERE id=$1 AND status='creating' AND provider_id IS NULL",[i.id]);
+        await sql.query(`WITH rejected AS (UPDATE billing_pix SET status='rejected' WHERE id=$1 AND status='creating' AND provider_id IS NULL RETURNING establishment_id)
+          UPDATE establishments e SET subscription_status='pix_rejected' FROM rejected r WHERE e.id=r.establishment_id AND e.billing_method='pix'`,[i.id]);
         return fail("O Mercado Pago recusou a geração do Pix. Confira o CPF/CNPJ e o e-mail.",502);
       }
       return fail("Não foi possível confirmar a criação do Pix. Tente novamente com os mesmos dados.",503);

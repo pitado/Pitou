@@ -16,9 +16,10 @@ export async function POST(req: Request) {
     const payerEmail = (text(body.payer_email, 160) || user.email).toLowerCase();
     if (!emailOk(payerEmail)) return fail("Informe o e-mail da sua conta Mercado Pago");
     const sql = db();
-    const rows = await sql.query("SELECT name,extra_couriers,menu_enabled,subscription_status FROM establishments WHERE id=$1", [establishment.id]);
+    const rows = await sql.query("SELECT name,extra_couriers,menu_enabled,subscription_status,billing_method,mp_preapproval_id FROM establishments WHERE id=$1", [establishment.id]);
     const e = rows[0];
     if (e.subscription_status === "authorized") return fail("Sua assinatura já está ativa.", 409, { code: "already_active" });
+    if (["pending","paused"].includes(String(e.subscription_status))) return fail("Cancele ou verifique a assinatura pendente antes de criar outra.",409);
 
     let extra = Number(e.extra_couriers), menu = Boolean(e.menu_enabled);
     if ("extra_couriers" in body) {
@@ -31,9 +32,9 @@ export async function POST(req: Request) {
     if ("menu_enabled" in body) menu = Boolean(body.menu_enabled);
     const amount = monthlyAmount(extra, menu);
 
-    const claim=await sql.query(`UPDATE establishments e SET billing_method='card',subscription_status='card_creating'
-      WHERE e.id=$1 AND coalesce(e.subscription_status,'')<>'authorized'
-        AND NOT (e.billing_method='pix' AND e.paid_until>now())
+    const claim=await sql.query(`UPDATE establishments e SET billing_method='card',subscription_status='card_creating',mp_preapproval_id=NULL
+      WHERE e.id=$1 AND coalesce(e.subscription_status,'') NOT IN ('authorized','pending','paused','pix_pending')
+        AND NOT (coalesce(e.billing_method,'')='pix' AND coalesce(e.paid_until>now(),false))
         AND NOT EXISTS(SELECT 1 FROM billing_pix b WHERE b.establishment_id=e.id AND b.status IN ('creating','pending'))
       RETURNING e.id`,[establishment.id]);
     if (!claim.length) return fail("Existe um Pix pendente ou um período pago por Pix. Aguarde o vencimento.",409);
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
       return ok({ init_point: pre.init_point, amount }, 201);
     } catch (err) {
       if (err instanceof MercadoPagoError) {
-        if ([400,401,403,422].includes(err.status)) await sql.query("UPDATE establishments SET subscription_status=$2 WHERE id=$1 AND subscription_status='card_creating'",[establishment.id,e.subscription_status || null]);
+        if ([400,401,403,422].includes(err.status)) await sql.query("UPDATE establishments SET subscription_status=$2,billing_method=$3,mp_preapproval_id=$4 WHERE id=$1 AND subscription_status='card_creating'",[establishment.id,e.subscription_status || null,e.billing_method||null,e.mp_preapproval_id||null]);
         return fail(friendlyMercadoPagoError(err), err.status === 503 ? 503 : 502);
       }
       throw err;

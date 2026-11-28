@@ -28,7 +28,7 @@ export function publicPix(i: PixInvoice, p?: PixPayment) {
   const qr = i.status==="pending" ? p?.point_of_interaction?.transaction_data : undefined;
   const base64 = qr?.qr_code_base64;
   return { id:i.id, status:i.status, amount:Number(i.amount), expiresAt:i.expires_at,
-    coveredUntil:i.covered_until, hasPayment:Boolean(i.provider_id),
+    coveredUntil:i.covered_until, extraCouriers:i.extra_couriers, menuEnabled:i.menu_enabled, payerEmail:i.payer_email, hasPayment:Boolean(i.provider_id),
     code:typeof qr?.qr_code==="string"?qr.qr_code:null,
     qr:typeof base64==="string" && base64.length<500000 && /^[A-Za-z0-9+/=]+$/.test(base64)?base64:null };
 }
@@ -60,10 +60,13 @@ export async function syncPix(p: PixPayment) {
     await sql.query(`WITH reversed AS (
       UPDATE billing_pix SET provider_id=$2,status='refunded' WHERE id=$1 AND (provider_id IS NULL OR provider_id=$2) AND status<>'refunded' RETURNING *
     ) UPDATE establishments e SET paid_until=least(e.paid_until,now()),subscription_status='pix_refunded',subscription_updated_at=now()
-    FROM reversed r WHERE e.id=r.establishment_id AND e.billing_method='pix' AND r.applied_at IS NOT NULL AND e.paid_until=r.covered_until`,[id,String(p.id)]);
+    FROM reversed r WHERE e.id=r.establishment_id AND e.billing_method='pix' AND (r.applied_at IS NULL AND e.subscription_status='pix_pending' OR r.applied_at IS NOT NULL AND e.paid_until=r.covered_until)`,[id,String(p.id)]);
   } else {
     const status = p.status==="cancelled"?"cancelled":p.status==="rejected"?"rejected":"pending";
-    await sql.query("UPDATE billing_pix SET provider_id=$2,status=$3 WHERE id=$1 AND status IN ('creating','pending') AND (provider_id IS NULL OR provider_id=$2)",[id,String(p.id),status]);
+    await sql.query(`WITH changed AS (
+      UPDATE billing_pix SET provider_id=$2,status=$3 WHERE id=$1 AND status IN ('creating','pending') AND (provider_id IS NULL OR provider_id=$2) RETURNING establishment_id
+    ) UPDATE establishments e SET subscription_status='pix_'||$3,subscription_updated_at=now()
+    FROM changed c WHERE e.id=c.establishment_id AND e.billing_method='pix'`,[id,String(p.id),status]);
   }
   const updated=await sql.query("SELECT * FROM billing_pix WHERE id=$1",[id]);
   return updated[0] as PixInvoice;

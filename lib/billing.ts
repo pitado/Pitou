@@ -145,7 +145,7 @@ export async function syncPreapproval(pre: Preapproval, topic: string, payload: 
         subscription_amount=coalesce($4,subscription_amount),subscription_payer_email=coalesce($5,subscription_payer_email),
         paid_until=CASE WHEN $6::timestamptz IS NULL THEN paid_until ELSE greatest(coalesce(paid_until,$6::timestamptz),$6::timestamptz) END,
         subscription_updated_at=now()
-      WHERE id::text=$1 AND coalesce(billing_method,'card')='card' AND (mp_preapproval_id IS NULL OR mp_preapproval_id=$2 OR subscription_status='card_creating')
+      WHERE id::text=$1 AND coalesce(billing_method,'card')='card' AND (mp_preapproval_id IS NULL OR mp_preapproval_id=$2)
       RETURNING id`,
     [establishmentId, pre.id, pre.status, pre.auto_recurring?.transaction_amount ?? null, pre.payer_email || null, covered ? covered.toISOString() : null]);
   await sql.query("INSERT INTO billing_events(establishment_id,topic,resource_id,status,payload) VALUES($1,$2,$3,$4,$5)",
