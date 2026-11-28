@@ -77,7 +77,7 @@ await step("Limite de 5 entregadores e vaga adicional", async () => {
   assert.equal((await owner("/api/painel/couriers", { body: { name: "Entregador 6" } })).status, 201);
   const p = await owner("/api/painel");
   assert.equal(p.data.plan.courierLimit, 6);
-  assert.equal(p.data.plan.monthly, 349);
+  assert.equal(p.data.plan.monthly, 249);
   couriers = p.data.couriers;
   const reduce = await owner("/api/painel/settings", { method: "PATCH", body: { extra_couriers: 0 } });
   assert.equal(reduce.status, 409, "não pode reduzir vagas com 6 ativos");
@@ -229,7 +229,7 @@ await step("Cardápio só fica público com o adicional ativo", async () => {
   assert.equal(after.status, 200);
   assert.match(await after.text(), /X-Burguer/);
   const pl = await owner("/api/painel");
-  assert.equal(pl.data.plan.monthly, 398.9);
+  assert.equal(pl.data.plan.monthly, 298.9);
 });
 await step("Sair encerra a sessão", async () => {
   assert.equal((await owner("/api/auth/logout", { body: {} })).status, 200);

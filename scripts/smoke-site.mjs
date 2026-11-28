@@ -45,7 +45,7 @@ await check("Página inicial com planos",async()=>{
  const res=await request("/",{headers:{Accept:"text/html"}});
  assert.equal(res.status,200,"/ "+res.status);
  assert.match(String(res.body),/Pitou/,"marca na página inicial");
- assert.match(String(res.body),/R\$\s*299/,"preço do plano na página inicial");
+ assert.match(String(res.body),/R\$\s*199/,"preço do plano na página inicial");
 });
 await check("Página de demonstração",async()=>{
  const res=await request("/demo");
