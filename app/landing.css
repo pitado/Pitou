@@ -471,3 +471,7 @@
 .lp-whats:hover { filter: brightness(1.06); }
 .lp-tile-link .lp-tile-note { text-align: center; }
 .lp-credit b { white-space: nowrap; }
+
+/* Menu Digital: foto real cobrindo o cartão; o desenho fica por baixo como reserva. */
+.lp-food-art { position: relative; overflow: hidden; }
+.lp-food-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
