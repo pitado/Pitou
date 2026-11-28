@@ -17,11 +17,21 @@ export default function CustomersTab({ data, refresh }: { data: Overview; refres
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      api<{ customers: Customer[]; totals: Totals }>("/api/painel/customers?q=" + encodeURIComponent(q))
-        .then(r => { setList(r.customers); setTotals(r.totals); }).catch(err => setError(err.message));
-    }, 250);
-    return () => clearTimeout(t);
+    let active = true, loading = false;
+    const load = async () => {
+      if (!active || loading) return;
+      loading = true;
+      try {
+        const r = await api<{ customers: Customer[]; totals: Totals }>("/api/painel/customers?q=" + encodeURIComponent(q));
+        if (active) { setList(r.customers); setTotals(r.totals); }
+      } catch (err) { if (active) setError((err as Error).message); }
+      finally { loading = false; }
+    };
+    const t = setTimeout(load, 250);
+    const timer = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 8000);
+    const visible = () => { if (document.visibilityState === "visible") void load(); };
+    document.addEventListener("visibilitychange", visible);
+    return () => { active = false; clearTimeout(t); clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
   }, [q]);
 
   async function save(ev: FormEvent<HTMLFormElement>) {
@@ -38,7 +48,7 @@ export default function CustomersTab({ data, refresh }: { data: Overview; refres
   return <>
     <div className="pt-card pt-stack">
       <h2>Cashback</h2>
-      <p className="pt-muted">O cliente é identificado pelo telefone. Quando a entrega é concluída, ele ganha uma porcentagem do valor pago como saldo para usar no próximo pedido. O saldo usado é descontado na criação do pedido.</p>
+      <p className="pt-muted">O cliente é identificado pelo telefone. Quando a entrega é concluída, ele ganha uma porcentagem do valor pago como saldo para usar no próximo pedido. O saldo usado é descontado na criação do pedido e devolvido se ele for cancelado. A regra de cashback fica registrada na criação de cada pedido.</p>
       <form className="pt-form-grid" style={{ alignItems: "end" }} onSubmit={save}>
         <label className="pt-field"><span>Porcentagem de cashback (%)</span><input name="cashback_percent" inputMode="decimal" defaultValue={String(e.cashback_percent).replace(".", ",")} /></label>
         <label className="pt-field"><span>Pedido mínimo para ganhar (R$)</span><input name="cashback_min_order" inputMode="decimal" defaultValue={String(e.cashback_min_order).replace(".", ",")} /></label>

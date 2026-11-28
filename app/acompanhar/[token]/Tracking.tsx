@@ -17,7 +17,7 @@ type Order = {
   delivered_at: string | null; customer_name: string; total_amount: number | null; cashback_used: number; cashback_earned: number;
   courier_name: string | null; establishment_name: string; logo_url: string | null; brand_color: string | null; customer_message: string | null; theme: Theme | null; establishment_phone: string | null;
   slug: string | null; menu_enabled: boolean; cashback_percent: number; establishment_latitude: number | null; establishment_longitude: number | null;
-  cashback_balance: number | null; latitude: number | null; longitude: number | null; recorded_at: string | null;
+  cashback_potential: number; latitude: number | null; longitude: number | null; recorded_at: string | null;
   distance_m: number | null; delivery_code: string | null; code_verified: boolean;
 };
 type Update = { status: string; created_at: string };
@@ -81,7 +81,7 @@ export default function Tracking({ token }: { token: string }) {
   const stepIndex = steps.indexOf(order.status as (typeof steps)[number]);
   const courierName = order.courier_name || "O entregador";
   const encontro = Boolean(order.delivery_code) && (order.status === "on_route" || order.status === "arrived");
-  const potential = order.total_amount != null && order.cashback_percent > 0 ? Math.round((order.total_amount - order.cashback_used) * order.cashback_percent) / 100 : 0;
+  const potential = order.cashback_potential || 0;
 
   return <main className="pt" style={brandStyle(order.brand_color, order.theme) as CSSProperties}><BrandFont theme={order.theme} /><div className="pt-narrow">
     <div className="pt-brand-head">
@@ -144,13 +144,13 @@ export default function Tracking({ token }: { token: string }) {
 
     {order.customer_message && <p className="pt-customer-note">{order.customer_message}</p>}
 
-    {(order.cashback_percent > 0 || order.cashback_earned > 0) && <div className="pt-cashback">
+    {((active && potential > 0) || (order.status === "delivered" && order.cashback_earned > 0)) && <div className="pt-cashback">
       <span className="pt-row" style={{ fontWeight: 700 }}><Gift size={18} /> Cashback {order.establishment_name}</span>
       {order.status === "delivered" && order.cashback_earned > 0
         ? <><b>+{brl(order.cashback_earned)}</b><span>creditados neste pedido.</span></>
         : active && potential > 0 ? <><b>{brl(potential)}</b><span>de volta quando este pedido for entregue ({order.cashback_percent.toLocaleString("pt-BR")}%).</span></>
         : <span>Ganhe {order.cashback_percent.toLocaleString("pt-BR")}% de volta nos próximos pedidos.</span>}
-      {order.cashback_balance != null && <span className="pt-small">Seu saldo: <b style={{ fontSize: 14 }}>{brl(order.cashback_balance)}</b> para usar no próximo pedido.</span>}
+      <span className="pt-small">Consulte o saldo total diretamente com o estabelecimento.</span>
     </div>}
 
     {order.menu_enabled && order.slug && <a className="pt-btn pt-btn-light" href={`/m/${order.slug}`}><MenuSquare size={17} /> Ver o cardápio</a>}

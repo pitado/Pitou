@@ -162,11 +162,11 @@ await step("Entrega concluída credita 10% de cashback", async () => {
   const t = await anon(`/api/tracking/${trackingToken}`);
   assert.equal(t.data.order.status, "delivered");
   assert.equal(t.data.order.cashback_earned, 8);
-  assert.equal(t.data.order.cashback_balance, 8);
+  assert.equal(Object.hasOwn(t.data.order, "cashback_balance"), false, "saldo total privado");
   assert.equal(t.data.order.latitude, null, "GPS não aparece depois da entrega");
 });
 await step("Segundo pedido usa o cashback e o cancelamento devolve", async () => {
-  const look = await owner("/api/painel/customers?phone=44987654321");
+  const look = await owner("/api/painel/customers?phone=%2B5544987654321");
   assert.equal(look.data.customer.cashback_balance, 8);
   const tooMuch = await owner("/api/painel/orders", { body: { customer_name: "Carlos Cliente", customer_phone: "44987654321", destination: "Rua das Flores, 50", total_amount: "30", cashback_used: 9 } });
   assert.equal(tooMuch.status, 409);

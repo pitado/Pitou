@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseMoney } from "./cashback";
 
 export const privateHeaders = { "Cache-Control": "no-store, private", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" };
 export const ok = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: privateHeaders });
@@ -11,11 +12,7 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
 export const text = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0, max) : "";
 export const digits = (v: unknown) => typeof v === "string" ? v.replace(/\D/g, "").slice(0, 15) : "";
 /** Valor em reais: aceita número ou texto "12,50". Retorna null se inválido. */
-export function money(v: unknown): number | null {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.replace(/\./g, "").replace(",", ".")) : NaN;
-  if (!Number.isFinite(n) || n < 0 || n > 1_000_000) return null;
-  return Math.round(n * 100) / 100;
-}
+export const money = parseMoney;
 export function httpsUrl(v: unknown): string | null {
   const s = text(v, 600);
   if (!s) return null;

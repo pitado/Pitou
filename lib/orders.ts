@@ -32,19 +32,19 @@ export async function changeStatus(orderId: string, next: Status, actor: Actor, 
     changed = await sql.query(
       `WITH o AS (
          UPDATE orders SET status='delivered',delivered_at=now(),updated_at=now(),
-           cashback_earned=CASE WHEN orders.customer_id IS NOT NULL AND orders.total_amount IS NOT NULL AND e.cashback_percent>0
-             AND orders.total_amount>=e.cashback_min_order
-             THEN round(greatest(orders.total_amount-orders.cashback_used,0)*e.cashback_percent/100,2) ELSE 0 END
+           cashback_earned=CASE WHEN orders.customer_id IS NOT NULL AND orders.total_amount IS NOT NULL AND coalesce(orders.cashback_percent_at_order,e.cashback_percent)>0
+             AND orders.total_amount>=coalesce(orders.cashback_min_at_order,e.cashback_min_order)
+             THEN round(greatest(orders.total_amount-orders.cashback_used,0)*coalesce(orders.cashback_percent_at_order,e.cashback_percent)/100,2) ELSE 0 END
          FROM establishments e
          WHERE e.id=orders.establishment_id AND orders.id=$1 AND orders.${scopeColumn}=$2 AND orders.status=$3
          RETURNING orders.id,orders.establishment_id,orders.customer_id,orders.cashback_earned),
        entry AS (
          INSERT INTO cashback_entries(establishment_id,customer_id,order_id,amount,kind)
          SELECT establishment_id,customer_id,id,cashback_earned,'earn' FROM o WHERE cashback_earned>0
-         ON CONFLICT DO NOTHING RETURNING customer_id,amount),
+         ON CONFLICT DO NOTHING RETURNING establishment_id,customer_id,amount),
        balance AS (
          UPDATE customers SET cashback_balance=cashback_balance+entry.amount,updated_at=now()
-         FROM entry WHERE customers.id=entry.customer_id RETURNING customers.id)
+         FROM entry WHERE customers.id=entry.customer_id AND customers.establishment_id=entry.establishment_id RETURNING customers.id)
        SELECT id,cashback_earned FROM o`, [orderId, scopeValue, previous]);
   } else if (next === "cancelled") {
     changed = await sql.query(
@@ -55,10 +55,10 @@ export async function changeStatus(orderId: string, next: Status, actor: Actor, 
        entry AS (
          INSERT INTO cashback_entries(establishment_id,customer_id,order_id,amount,kind)
          SELECT establishment_id,customer_id,id,cashback_used,'refund' FROM o WHERE cashback_used>0 AND customer_id IS NOT NULL
-         ON CONFLICT DO NOTHING RETURNING customer_id,amount),
+         ON CONFLICT DO NOTHING RETURNING establishment_id,customer_id,amount),
        balance AS (
          UPDATE customers SET cashback_balance=cashback_balance+entry.amount,updated_at=now()
-         FROM entry WHERE customers.id=entry.customer_id RETURNING customers.id)
+         FROM entry WHERE customers.id=entry.customer_id AND customers.establishment_id=entry.establishment_id RETURNING customers.id)
        SELECT id,0 AS cashback_earned FROM o`, [orderId, scopeValue, previous]);
   } else {
     changed = await sql.query(

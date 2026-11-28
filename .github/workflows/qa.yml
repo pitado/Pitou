@@ -19,6 +19,8 @@ jobs:
           node-version: '22'
       - name: Instalar dependências
         run: npm install --no-audit --no-fund
+      - name: Verificar regras de telefone e valores do cashback
+        run: node --experimental-strip-types scripts/test-cashback.mjs
       - name: Verificar TypeScript
         run: npm run typecheck
       - name: Compilar Next.js

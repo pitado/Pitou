@@ -18,12 +18,13 @@ export async function GET(_request: Request, { params }: Context) {
          o.cancelled_at,o.customer_name,o.total_amount::float8 AS total_amount,o.cashback_used::float8 AS cashback_used,
          o.cashback_earned::float8 AS cashback_earned,c.name AS courier_name,
          e.name AS establishment_name,e.logo_url,e.brand_color,e.customer_message,e.theme,e.phone AS establishment_phone,e.slug,e.menu_enabled,
-         e.cashback_percent::float8 AS cashback_percent,e.latitude AS establishment_latitude,e.longitude AS establishment_longitude,
-         cu.cashback_balance::float8 AS cashback_balance,
+         coalesce(o.cashback_percent_at_order,e.cashback_percent)::float8 AS cashback_percent,e.latitude AS establishment_latitude,e.longitude AS establishment_longitude,
+         CASE WHEN o.customer_id IS NOT NULL AND o.total_amount>=coalesce(o.cashback_min_at_order,e.cashback_min_order)
+           THEN round(greatest(o.total_amount-o.cashback_used,0)*coalesce(o.cashback_percent_at_order,e.cashback_percent)/100,2)::float8 ELSE 0 END AS cashback_potential,
          CASE WHEN ${fresh} THEN l.latitude END AS latitude,CASE WHEN ${fresh} THEN l.longitude END AS longitude,
          CASE WHEN ${fresh} THEN l.accuracy_m END AS accuracy_m,CASE WHEN ${fresh} THEN l.recorded_at END AS recorded_at
        FROM orders o JOIN establishments e ON e.id=o.establishment_id LEFT JOIN couriers c ON c.id=o.courier_id
-       LEFT JOIN customers cu ON cu.id=o.customer_id LEFT JOIN delivery_locations l ON l.order_id=o.id
+       LEFT JOIN delivery_locations l ON l.order_id=o.id
        WHERE o.tracking_token=$1::uuid AND o.demo_session_id IS NULL AND o.created_at>now()-interval '7 days' LIMIT 1`, [token]);
     if (!rows.length) return fail("Entrega não encontrada ou link expirado", 404);
     const { id, ...order } = rows[0];

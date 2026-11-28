@@ -1,5 +1,6 @@
 import { db } from "../../../../lib/db";
-import { digits, fail, money, ok, readJson, text, coordinate } from "../../../../lib/http";
+import { customerPhone } from "../../../../lib/cashback";
+import { fail, money, ok, readJson, text, coordinate } from "../../../../lib/http";
 import { geocode } from "../../../../lib/orders";
 import { withAccount } from "../../../../lib/panel";
 import { validUuid } from "../../../../lib/security";
@@ -11,13 +12,13 @@ export async function POST(req: Request) {
     const body = await readJson(req);
     const eid = establishment.id;
     const customerName = text(body.customer_name, 90), destination = text(body.destination, 240);
-    const notes = text(body.notes, 300), phone = digits(body.customer_phone);
+    const notes = text(body.notes, 300), phone = customerPhone(body.customer_phone);
     const total = body.total_amount === "" || body.total_amount == null ? null : money(body.total_amount);
     const useCashback = money(body.cashback_used ?? 0) ?? -1;
     const courierId = body.courier_id ? body.courier_id : null;
     if (customerName.length < 2) return fail("Informe o nome do cliente");
     if (destination.length < 5) return fail("Informe o endereço de entrega");
-    if (phone && (phone.length < 10 || phone.length > 13)) return fail("Telefone inválido. Use DDD + número.");
+    if (body.customer_phone != null && String(body.customer_phone).trim() && !phone) return fail("Telefone inválido. Use DDD + número.");
     if (body.total_amount != null && body.total_amount !== "" && total === null) return fail("Valor do pedido inválido");
     if (useCashback < 0) return fail("Valor de cashback inválido");
     if (useCashback > 0 && !phone) return fail("Informe o telefone do cliente para usar o cashback");
@@ -36,6 +37,8 @@ export async function POST(req: Request) {
          ON CONFLICT(establishment_id,phone) DO UPDATE SET name=excluded.name,updated_at=now() RETURNING id`, [eid, phone, customerName]);
       customerId = String(c[0].id);
     }
+    if (useCashback > 0 && body.cashback_customer_id != null && body.cashback_customer_id !== customerId)
+      return fail("O cliente mudou. Confira novamente o saldo de cashback.", 409);
     let point = coordinate(body.destination_latitude, body.destination_longitude);
     if (!point) {
       const est = await sql.query("SELECT latitude,longitude FROM establishments WHERE id=$1", [eid]);
@@ -49,10 +52,10 @@ export async function POST(req: Request) {
              WHERE $9::numeric>0 AND id=$8 AND establishment_id=$1 AND cashback_balance>=$9::numeric RETURNING id),
            o AS (
              INSERT INTO orders(establishment_id,courier_id,customer_name,customer_phone,destination,notes,customer_id,total_amount,cashback_used,
-               destination_latitude,destination_longitude,number)
+               destination_latitude,destination_longitude,number,cashback_percent_at_order,cashback_min_at_order)
              SELECT $1,$2,$3,$4,$5,$6,$8,$7,$9::numeric,$10,$11,
-               (SELECT coalesce(max(number),0)+1 FROM orders WHERE establishment_id=$1)
-             WHERE $9::numeric=0 OR EXISTS(SELECT 1 FROM r)
+               (SELECT coalesce(max(number),0)+1 FROM orders WHERE establishment_id=$1),e.cashback_percent,e.cashback_min_order
+             FROM establishments e WHERE e.id=$1 AND ($9::numeric=0 OR EXISTS(SELECT 1 FROM r))
              RETURNING id,number,tracking_token),
            e AS (
              INSERT INTO cashback_entries(establishment_id,customer_id,order_id,amount,kind)

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Check, Copy, MessageCircle, Plus, ShieldCheck, X } from "lucide-react";
 import LiveMap from "../components/LiveMap";
+import { customerPhone, parseMoney } from "../../lib/cashback";
 import { actorLabel, api, brl, phone, statusLabel, time, toPoint, whatsappUrl } from "../components/client";
 import type { Order, Overview } from "./types";
 
@@ -166,24 +167,34 @@ function NewOrderDialog({ data, onClose, onCreated }: { data: Overview; onClose:
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [customer, setCustomer] = useState<{ name: string | null; cashback_balance: number } | null>(null);
+  const [customer, setCustomer] = useState<{ id: string; name: string | null; cashback_balance: number } | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const lookupVersion = useRef(0);
+  const lastPhone = useRef<string | null>(null);
   const [name, setName] = useState("");
   const [total, setTotal] = useState("");
   const [useCashback, setUseCashback] = useState(false);
   const pct = data.establishment.cashback_percent;
-  const totalNumber = Number(total.replace(",", ".")) || 0;
+  const totalNumber = parseMoney(total) || 0;
   const cashbackToUse = useMemo(() => customer && useCashback ? Math.min(customer.cashback_balance, totalNumber) : 0, [customer, useCashback, totalNumber]);
 
   useEffect(() => { ref.current?.showModal(); }, []);
 
   async function lookup(value: string) {
-    const digits = value.replace(/\D/g, "");
-    if (digits.length < 10) { setCustomer(null); return; }
+    const normalized = customerPhone(value);
+    if (normalized === lastPhone.current) return;
+    lastPhone.current = normalized;
+    const version = ++lookupVersion.current;
+    setCustomer(null); setUseCashback(false); setLookingUp(Boolean(normalized));
+    if (!normalized) return;
     try {
-      const r = await api<{ customer: { name: string | null; cashback_balance: number } | null }>("/api/painel/customers?phone=" + digits);
+      const r = await api<{ customer: { id: string; name: string | null; cashback_balance: number } | null }>("/api/painel/customers?phone=" + encodeURIComponent(normalized));
+      if (version !== lookupVersion.current) return;
       setCustomer(r.customer);
-      if (r.customer?.name && !name) setName(r.customer.name);
-    } catch { setCustomer(null); }
+      if (r.customer?.name) setName(old => old || r.customer!.name || "");
+    } catch {
+      if (version === lookupVersion.current) { setCustomer(null); lastPhone.current = null; }
+    } finally { if (version === lookupVersion.current) setLookingUp(false); }
   }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -191,7 +202,7 @@ function NewOrderDialog({ data, onClose, onCreated }: { data: Overview; onClose:
     setBusy(true); setError("");
     const form = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      const r = await api<{ order: { id: string } }>("/api/painel/orders", { body: { ...form, cashback_used: cashbackToUse } });
+      const r = await api<{ order: { id: string } }>("/api/painel/orders", { body: { ...form, cashback_used: cashbackToUse, cashback_customer_id: cashbackToUse > 0 ? customer?.id : undefined } });
       onCreated(r.order.id);
     } catch (err) { setError((err as Error).message); setBusy(false); }
   }
@@ -200,7 +211,7 @@ function NewOrderDialog({ data, onClose, onCreated }: { data: Overview; onClose:
     <form onSubmit={submit}>
       <div className="pt-between"><h2>Novo pedido</h2><button type="button" className="pt-icon-btn" aria-label="Fechar" onClick={onClose}><X size={18} /></button></div>
       <label className="pt-field"><span>Telefone do cliente (WhatsApp)</span>
-        <input name="customer_phone" inputMode="tel" autoComplete="off" placeholder="(44) 99999-0000" onBlur={ev => lookup(ev.target.value)} onChange={ev => { if (ev.target.value.replace(/\D/g, "").length >= 10) lookup(ev.target.value); }} />
+        <input name="customer_phone" inputMode="tel" autoComplete="off" placeholder="(44) 99999-0000" onBlur={ev => lookup(ev.target.value)} onChange={ev => lookup(ev.target.value)} />
       </label>
       {customer && customer.cashback_balance > 0 && <label className="pt-check pt-notice">
         <input type="checkbox" checked={useCashback} onChange={ev => setUseCashback(ev.target.checked)} />
@@ -220,7 +231,7 @@ function NewOrderDialog({ data, onClose, onCreated }: { data: Overview; onClose:
       <label className="pt-field"><span>Observações</span><textarea name="notes" maxLength={300} placeholder="Troco, ponto de referência, interfone…" /></label>
       {pct > 0 && <p className="pt-small pt-muted">Com telefone e valor, o cliente ganha {pct.toLocaleString("pt-BR")}% de cashback quando a entrega for concluída.</p>}
       {error && <p className="pt-error" role="alert">{error}</p>}
-      <button className="pt-btn pt-btn-block" disabled={busy}>{busy ? "Criando…" : "Criar pedido"}</button>
+      <button className="pt-btn pt-btn-block" disabled={busy || lookingUp}>{busy ? "Criando…" : lookingUp ? "Consultando cliente…" : "Criar pedido"}</button>
     </form>
   </dialog>;
 }
