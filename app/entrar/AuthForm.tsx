@@ -79,9 +79,10 @@ export default function AuthForm({ initialMode }: { initialMode: Mode }) {
           {["Entregadores e pedidos em um só painel", "Cliente acompanha sem instalar aplicativo", "Cashback que traz o cliente de volta"].map(item => <li key={item}><span><Check size={14} strokeWidth={3} /></span>{item}</li>)}
         </ul>
       </div>
-      <div className="pt-auth-float"><i><ShieldCheck size={20} aria-hidden="true" /></i><b>Entrega acompanhada</b><small>Ao vivo, do preparo à porta</small></div>
-      <Art name="caixas" />
-      <Art name="box" />
+      <div className="pt-auth-stage">
+        <Art name="caixas" />
+        <div className="pt-auth-float"><i><ShieldCheck size={20} aria-hidden="true" /></i><b>Entrega acompanhada</b><small>Ao vivo, do preparo à porta</small></div>
+      </div>
     </aside>
   </main>;
 }

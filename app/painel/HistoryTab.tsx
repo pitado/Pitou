@@ -57,18 +57,18 @@ export default function HistoryTab({ couriers }: { couriers: Courier[] }) {
     </div>}
     {error && <p className="pt-error" role="alert">{error}</p>}
     {rows.length === 0 && !loading ? <div className="pt-card pt-empty">Nenhuma entrega finalizada neste período.</div> :
-      <div className="pt-table-wrap"><table className="pt-table">
+      <div className="pt-table-wrap"><table className="pt-table pt-table-cards">
         <thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Endereço</th><th>Entregador</th><th>Situação</th><th className="pt-num">Tempo</th><th className="pt-num">Valor</th><th className="pt-num">Cashback</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.id}>
-          <td>{r.number ?? "–"}</td>
-          <td>{dateTime(r.created_at)}</td>
-          <td>{r.customer_name}{r.customer_phone && <div className="pt-small pt-muted">{phone(r.customer_phone)}</div>}</td>
-          <td className="wrap">{r.destination}</td>
-          <td>{r.courier_name || "–"}</td>
-          <td><span className={"pt-badge " + r.status}>{statusLabel[r.status]}</span>{r.status === "delivered" && r.code_verified && <span className="pt-verified" title="Código de entrega confirmado"> Verificada</span>}</td>
-          <td className="pt-num">{r.minutes != null ? r.minutes + " min" : "–"}</td>
-          <td className="pt-num">{r.total_amount != null ? brl(r.total_amount) : "–"}</td>
-          <td className="pt-num">{r.cashback_earned > 0 ? "+" + brl(r.cashback_earned) : r.cashback_used > 0 ? "−" + brl(r.cashback_used) : "–"}</td>
+          <td data-label="Nº">{r.number ?? "–"}</td>
+          <td data-label="Data">{dateTime(r.created_at)}</td>
+          <td data-label="Cliente">{r.customer_name}{r.customer_phone && <div className="pt-small pt-muted">{phone(r.customer_phone)}</div>}</td>
+          <td data-label="Endereço" className="wrap">{r.destination}</td>
+          <td data-label="Entregador">{r.courier_name || "–"}</td>
+          <td data-label="Situação"><span className={"pt-badge " + r.status}>{statusLabel[r.status]}</span>{r.status === "delivered" && r.code_verified && <span className="pt-verified" title="Código de entrega confirmado"> Verificada</span>}</td>
+          <td data-label="Tempo" className="pt-num">{r.minutes != null ? r.minutes + " min" : "–"}</td>
+          <td data-label="Valor" className="pt-num">{r.total_amount != null ? brl(r.total_amount) : "–"}</td>
+          <td data-label="Cashback" className="pt-num">{r.cashback_earned > 0 ? "+" + brl(r.cashback_earned) : r.cashback_used > 0 ? "−" + brl(r.cashback_used) : "–"}</td>
         </tr>)}</tbody>
       </table></div>}
     {hasMore && <button className="pt-btn pt-btn-light" disabled={loading} onClick={() => load(page + 1)}>{loading ? "Carregando…" : "Carregar mais"}</button>}

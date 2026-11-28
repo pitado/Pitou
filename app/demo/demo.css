@@ -565,3 +565,12 @@
 @media (max-width: 580px) { .trip-hero .trip-art.pt-art-box { width: 46%; right: 0; } }
 .trip-hero .trip-art.pt-art-pacotes { width: min(34%, 300px); right: 0; }
 @media (max-width: 580px) { .trip-hero .trip-art.pt-art-pacotes { width: 40%; right: 0; } }
+
+/* Revisão 2026-11-28 */
+/* Mapa do encontro ocupa a caixa inteira. */
+.trip-radar-box .pt-radar { max-width: none; border-radius: 26px; }
+/* Tela do cliente: cartão e mapa lado a lado com o mesmo espaçamento, sem a quina aparecendo atrás do mapa. */
+@media (min-width: 900px) {
+  .trip-customer-grid { gap: 16px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .trip-customer-hero { margin-right: 0; border-radius: var(--trip-radius); padding-right: clamp(23px, 2.5vw, 39px); }
+}

@@ -51,8 +51,8 @@ export default function MenuTab({ data, refresh }: { data: Overview; refresh: ()
         <button className="pt-btn pt-btn-light pt-btn-sm" onClick={() => navigator.clipboard?.writeText(menuUrl).catch(() => {})}><Copy size={16} /> Copiar</button>
         <a className="pt-btn pt-btn-light pt-btn-sm" href={`/m/${e.slug}`} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir</a>
       </div> : <p className="pt-notice">Você pode montar o cardápio agora. Ele fica público no seu link quando o adicional estiver ativo.</p>}
-      <form className="pt-form-grid" style={{ alignItems: "end" }} onSubmit={ev => { ev.preventDefault(); settings(Object.fromEntries(new FormData(ev.currentTarget))); }}>
-        <label className="pt-field"><span>Endereço do link (pitou.com.br/m/…)</span><input name="slug" defaultValue={e.slug || ""} pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" title="Letras minúsculas, números e hífen" /></label>
+      <form className="pt-form-grid pt-menu-look" style={{ alignItems: "end" }} onSubmit={ev => { ev.preventDefault(); settings(Object.fromEntries(new FormData(ev.currentTarget))); }}>
+        <label className="pt-field"><span>Endereço do link</span><input name="slug" defaultValue={e.slug || ""} pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" title="Letras minúsculas, números e hífen" /></label>
         <label className="pt-field"><span>Logo (link https da imagem)</span><input name="logo_url" type="url" defaultValue={e.logo_url || ""} placeholder="https://…" /></label>
         <label className="pt-field"><span>Cor da marca</span><input name="brand_color" type="color" defaultValue={e.brand_color || "#141414"} style={{ padding: 4 }} /></label>
         <label className="pt-field" style={{ gridColumn: "1 / -1" }}><span>Descrição curta</span><input name="menu_description" defaultValue={e.menu_description || ""} maxLength={300} placeholder="Ex.: Hambúrgueres artesanais. Entregamos das 18h às 23h." /></label>
@@ -69,14 +69,14 @@ export default function MenuTab({ data, refresh }: { data: Overview; refresh: ()
       {categories.map(cat => <div key={cat} className="pt-stack">
         <p className="pt-section-label">{cat}</p>
         <div className="pt-products">
-          {products.filter(p => (p.category || "Outros") === cat).map(p => <div key={p.id} className="pt-product" style={{ border: "1px solid var(--line)", opacity: p.available ? 1 : .6 }}>
+          {products.filter(p => (p.category || "Outros") === cat).map(p => <div key={p.id} className="pt-product pt-product-admin" data-off={p.available ? undefined : ""}>
             {p.photo_url ? <img src={p.photo_url} alt="" loading="lazy" /> : null}
             <div className="pt-product-info">
               <b>{p.name}</b>
               {p.description && <p>{p.description}</p>}
               <span className="pt-price">{brl(p.price)}</span>
             </div>
-            <div className="pt-stack" style={{ gap: 6 }}>
+            <div className="pt-product-actions">
               <button className="pt-btn pt-btn-light pt-btn-sm" onClick={() => setEditing(p)}>Editar</button>
               <button className="pt-btn pt-btn-light pt-btn-sm" onClick={() => toggle(p)}>{p.available ? "Esgotar" : "Disponível"}</button>
             </div>

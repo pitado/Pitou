@@ -381,13 +381,6 @@
 .lp-float-icon { flex: none; }
 .lp-float-b { left: 5%; }
 
-/* Um pedido, três telas: os três celulares começam na mesma altura e vão até a borda do cartão. */
-@media (min-width: 1081px) {
-  .lp-three-card > p { min-height: 2.9em; }
-  .lp-three-card > .lp-phone { flex: 1 0 auto; margin: 18px auto -6px; display: flex; flex-direction: column; justify-content: flex-start; }
-  .lp-three-card > .lp-phone > :last-child { margin-top: auto; }
-}
-
 /* Simulador: chave liga/desliga no lugar da caixa de seleção do navegador. */
 .lp-sim-toggle input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 46px; height: 28px; margin: 0; border-radius: 999px; background: rgba(11, 18, 8, .16); transition: background .2s; }
 .lp-sim-toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s; }
@@ -405,7 +398,6 @@
 @media (max-width: 720px) {
   .lp-final-copy { max-width: none; }
   .lp-final-box { right: 0; width: min(380px, 92%); }
-  .lp-hero-art > .lp-phone { margin-top: 92px; }
   .lp-float-a { max-width: calc(100% - 32px); }
 }
 .lp-mini b { white-space: nowrap; }
@@ -415,9 +407,67 @@
   .lp-header { width: calc(100% - 2 * clamp(16px, 3.4vw, 48px)); margin-inline: auto; box-sizing: border-box; }
 }
 
-/* Tablet: em "Um pedido, três telas", texto à esquerda e celular à direita, sem o vazio ao lado. */
-@media (min-width: 721px) and (max-width: 1080px) {
-  .lp-three-card { display: grid; grid-template-columns: 1fr min(270px, 44%); grid-template-rows: auto auto 1fr; column-gap: 28px; row-gap: 10px; padding-top: 32px; }
-  .lp-three-card > :not(.lp-phone) { grid-column: 1; }
-  .lp-three-card > .lp-phone { grid-column: 2; grid-row: 1 / span 4; align-self: end; margin: 0 0 -6px; width: 100%; }
+
+/* Celular inteiro (revisão 2026-11-28): proporção de aparelho, moldura completa com aro metálico,
+   ilha no topo, botões laterais e barra de início. Vale para todos os celulares da página. */
+.lp-phone {
+  position: relative; display: flex; flex-direction: column; gap: 8px;
+  aspect-ratio: 9 / 18.6; padding: 44px 12px 26px; border: 9px solid #05070c; border-radius: 48px;
+  background: linear-gradient(rgba(255, 255, 255, .38), rgba(255, 255, 255, .38)) center bottom 9px / 34% 4px no-repeat, var(--p-bg-2);
+  box-shadow: 0 0 0 1.5px #3b414d, 0 0 0 3px #0d1016, inset 0 0 0 1px rgba(255, 255, 255, .04), 0 44px 80px -28px rgba(0, 0, 0, .7), 0 18px 30px -18px rgba(0, 0, 0, .5);
 }
+.lp-phone::before { content: ""; position: absolute; z-index: 2; top: 9px; left: 50%; width: 30%; max-width: 86px; height: 24px; transform: translateX(-50%); border-radius: 999px; background: #000; box-shadow: inset -14px 0 0 -9px #1b2230; }
+.lp-phone::after {
+  content: ""; position: absolute; z-index: -1; left: -13.5px; right: -13.5px; top: 17%; height: 26%;
+  background:
+    linear-gradient(#2b313d, #2b313d) left 0 top 0 / 4px 9% no-repeat,
+    linear-gradient(#2b313d, #2b313d) left 0 top 20% / 4px 24% no-repeat,
+    linear-gradient(#2b313d, #2b313d) left 0 top 56% / 4px 24% no-repeat,
+    linear-gradient(#2b313d, #2b313d) right 0 top 14% / 4px 36% no-repeat;
+}
+.lp-phone > * { flex: none; }
+.lp-phone > :last-child { margin-top: auto; }
+.lp-phone-form { padding: 46px 16px 28px; gap: 10px; }
+
+/* Topo: celular inteiro centralizado na vertical, com espaço para a moldura. */
+.lp-hero-art { min-height: 640px; }
+.lp-hero-art > .lp-phone { top: 50%; right: 7%; width: min(44%, 296px); transform: translateY(-50%); }
+
+/* Um pedido, três telas: o celular aparece inteiro, com respiro embaixo. */
+.lp-three-card { padding-bottom: 30px; }
+.lp-three-card > .lp-phone { margin: auto auto 0; width: min(256px, 100%); border-radius: 48px; border-bottom-width: 9px; }
+@media (min-width: 1081px) { .lp-three-card > p { min-height: 2.9em; } }
+@media (min-width: 721px) and (max-width: 1080px) {
+  .lp-three-card { display: grid; grid-template-columns: 1fr min(256px, 42%); grid-template-rows: auto auto 1fr; column-gap: 28px; row-gap: 10px; padding: 32px 32px 32px; }
+  .lp-three-card > :not(.lp-phone) { grid-column: 1; }
+  .lp-three-card > .lp-phone { grid-column: 2; grid-row: 1 / span 4; margin: 0; width: 100%; }
+}
+@media (max-width: 720px) {
+  .lp-hero-art { min-height: 0; padding: 20px 20px 28px; }
+  .lp-hero-art > .lp-phone { position: relative; top: auto; right: auto; transform: none; width: min(272px, 82%); margin: 92px auto 0; border-radius: 48px; border-bottom-width: 9px; }
+  .lp-three-card > .lp-phone { width: min(256px, 84%); margin-top: 18px; }
+}
+.lp-phone-row { grid-template-columns: minmax(0, 1fr) auto; }
+.lp-mini-address b { font-size: 13px; }
+@media (min-width: 721px) and (max-width: 1080px) {
+  .lp-hero-art { min-height: 700px; }
+  .lp-three-card { grid-template-rows: 1fr auto auto auto 1fr; align-items: start; }
+  .lp-three-card > .lp-num { grid-row: 2; }
+  .lp-three-card > h3 { grid-row: 3; }
+  .lp-three-card > p { grid-row: 4; }
+  .lp-three-card > .lp-phone { grid-row: 1 / -1; }
+}
+
+/* Link para o cliente: prévia da mensagem no WhatsApp e links de teste que funcionam. */
+.lp-chat { margin: 6px 0 2px; padding: 14px; border-radius: 22px; background: #E7DFD4 radial-gradient(rgba(11, 18, 8, .06) 1px, transparent 1.4px) 0 0 / 14px 14px; }
+.lp-chat-bubble { position: relative; max-width: 92%; padding: 9px 12px 8px; border-radius: 4px 16px 16px 16px; background: #fff; color: #111b21; box-shadow: 0 1px 1px rgba(11, 18, 8, .12); display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
+.lp-chat-bubble small { font-weight: 700; color: #128C7E; font-size: 12px; }
+.lp-chat-link { color: #027EB5; text-decoration: underline; word-break: break-all; }
+.lp-chat-bubble time { justify-self: end; font-size: 11px; color: #667781; }
+.lp-link-box { color: var(--lp-ink); text-decoration: none; min-width: 0; }
+.lp-link-box span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-link-box:hover { box-shadow: inset 0 0 0 2px rgba(11, 18, 8, .15); }
+.lp-whats { text-decoration: none; transition: filter .15s; }
+.lp-whats:hover { filter: brightness(1.06); }
+.lp-tile-link .lp-tile-note { text-align: center; }
+.lp-credit b { white-space: nowrap; }

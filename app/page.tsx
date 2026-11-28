@@ -62,6 +62,10 @@ const structuredData = {
 
 const steps = ["Preparo", "Em rota", "Destino", "Entregue"];
 
+/** Link de teste do cartão "Link para o cliente": abre a tela do cliente na demonstração. */
+const demoTrackingUrl = `${siteUrl}/demo?view=customer&pedido=1042`;
+const whatsappDemoUrl = "https://wa.me/?text=" + encodeURIComponent(`Olá! Seu pedido #1042 saiu para entrega. Acompanhe ao vivo, sem baixar nada: ${demoTrackingUrl}`);
+
 /** Tela do cliente em miniatura, usada no topo e em "Um pedido, três telas". */
 function CustomerPhone({ compact = false }: { compact?: boolean }) {
   return <div className={`lp-phone${compact ? " lp-phone-compact" : ""}`} aria-hidden="true">
@@ -77,6 +81,7 @@ function CustomerPhone({ compact = false }: { compact?: boolean }) {
       <div className="lp-mini lp-mini-soft"><small><Gift size={12} /> Cashback</small><b>+ R$ 3,45</b></div>
     </div>
     <ol className="lp-track">{steps.map((step, i) => <li key={step} data-state={i === 0 ? "done" : i === 1 ? "now" : "next"}><i /><span>{step}</span></li>)}</ol>
+    <div className="lp-mini lp-mini-dark lp-mini-col lp-mini-address"><small><MapPin size={12} /> Entregar em</small><b>Rua das Flores, 120</b><small>Zona 7, Maringá</small></div>
     <div className="lp-phone-cta">Estou pronto para receber <span><Check size={14} strokeWidth={3} /></span></div>
   </div>;
 }
@@ -99,6 +104,7 @@ function MerchantForm() {
     <p className="lp-form-hint"><Gift size={13} /> Cliente tem R$ 18,70 de cashback. Usar neste pedido?</p>
     <label>Nome do cliente<span>Juliana Ribeiro</span></label>
     <label>Entregador<span>Lucas</span></label>
+    <label>Valor do pedido<span>R$ 52,90</span></label>
     <div className="lp-phone-cta lp-phone-cta-center">Criar pedido</div>
   </div>;
 }
@@ -230,8 +236,17 @@ export default function Home() {
           <article className="lp-tile lp-soft lp-tile-link">
             <h3>Link para o cliente</h3>
             <p>O cliente acompanha pelo celular, sem instalar aplicativo.</p>
-            <div className="lp-link-box"><Link2 size={16} aria-hidden="true" /> pitou.com.br/acompanhar/…</div>
-            <div className="lp-whats"><MessageCircle size={16} aria-hidden="true" /> Enviar pelo WhatsApp</div>
+            <div className="lp-chat" aria-label="Exemplo da mensagem que o cliente recebe">
+              <div className="lp-chat-bubble">
+                <small>Burger do Zé</small>
+                <p>Olá, Ana! Seu pedido #1042 saiu para entrega. Acompanhe ao vivo, sem baixar nada:</p>
+                <span className="lp-chat-link">pitou.com.br/demo</span>
+                <time>19:42</time>
+              </div>
+            </div>
+            <a className="lp-link-box" href={demoTrackingUrl} target="_blank" rel="noopener"><Link2 size={16} aria-hidden="true" /> <span>pitou.com.br/demo?view=customer</span></a>
+            <a className="lp-whats" href={whatsappDemoUrl} target="_blank" rel="noopener"><MessageCircle size={16} aria-hidden="true" /> Enviar pelo WhatsApp</a>
+            <small className="lp-tile-note">Teste: o link abre a tela do cliente na demonstração.</small>
           </article>
 
           <article className="lp-tile lp-dark lp-tile-menu">
@@ -241,7 +256,7 @@ export default function Home() {
             </div>
             <ul className="lp-foods" aria-label="Exemplo de cardápio">
               {([["burger", "Smash burger", "28,90", "yellow"], ["juice", "Suco natural", "9,50", "soft"], ["fries", "Batata média", "14,00", "coral"]] as const).map(([art, name, price, tone]) =>
-                <li key={name}><span className="lp-food-art" data-tone={tone}><img src={`https://images.pexels.com/photos/${({ burger: 15226134, juice: 15560947, fries: 13187600 } as const)[art]}/pexels-photo-${({ burger: 15226134, juice: 15560947, fries: 13187600 } as const)[art]}.jpeg?auto=compress&cs=tinysrgb&w=480`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit", minHeight: 0 }} /></span><span><b>{name}</b><small>R$ {price}</small></span><span className="lp-add"><Plus size={16} /></span></li>)}
+                <li key={name}><span className="lp-food-art" data-tone={tone}><Art name={art} label={false} /></span><span><b>{name}</b><small>R$ {price}</small></span><span className="lp-add"><Plus size={16} /></span></li>)}
             </ul>
           </article>
         </div>
