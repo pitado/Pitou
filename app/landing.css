@@ -371,3 +371,53 @@
 .lp-faq-demo-pack > :not(.pt-art) { max-width: 56%; position: relative; z-index: 1; }
 .lp-faq-pack { right: 0; bottom: 0; width: 42%; }
 @media (max-width: 720px) { .lp-faq-demo-pack { padding-bottom: 200px; } .lp-faq-demo-pack > :not(.pt-art) { max-width: none; } .lp-faq-pack { width: min(220px, 58%); } }
+
+/* Revisão de alinhamento (2026-11-28) */
+/* Topo: o selo "Entrega verificada" fica ao lado do celular, sem cobrir a tela. */
+.lp-float-a { left: 5%; max-width: calc(41% - 14px); padding: 10px 14px 10px 10px; }
+.lp-float-a > span:last-child { min-width: 0; }
+.lp-float-a b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-float-a small { line-height: 1.3; }
+.lp-float-icon { flex: none; }
+.lp-float-b { left: 5%; }
+
+/* Um pedido, três telas: os três celulares começam na mesma altura e vão até a borda do cartão. */
+@media (min-width: 1081px) {
+  .lp-three-card > p { min-height: 2.9em; }
+  .lp-three-card > .lp-phone { flex: 1 0 auto; margin: 18px auto -6px; display: flex; flex-direction: column; justify-content: flex-start; }
+  .lp-three-card > .lp-phone > :last-child { margin-top: auto; }
+}
+
+/* Simulador: chave liga/desliga no lugar da caixa de seleção do navegador. */
+.lp-sim-toggle input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 46px; height: 28px; margin: 0; border-radius: 999px; background: rgba(11, 18, 8, .16); transition: background .2s; }
+.lp-sim-toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s; }
+.lp-sim-toggle input:checked { background: var(--lp-ink); }
+.lp-sim-toggle input:checked::after { transform: translateX(18px); background: var(--lp-lime); }
+.lp-sim-toggle input:focus-visible { outline: 2px solid var(--lp-ink); outline-offset: 3px; }
+
+/* Menu Digital (preços): preço alinhado ao título. */
+.lp-addon-head { align-items: baseline; }
+.lp-addon-head h3 { line-height: 1.15; }
+
+/* Chamada final: texto e ilustração não se encostam, e o braço não é cortado pela borda. */
+.lp-final-copy { max-width: min(520px, 50%); }
+.lp-final-box { right: 4%; width: min(500px, 42%); }
+@media (max-width: 720px) {
+  .lp-final-copy { max-width: none; }
+  .lp-final-box { right: 0; width: min(380px, 92%); }
+  .lp-hero-art > .lp-phone { margin-top: 92px; }
+  .lp-float-a { max-width: calc(100% - 32px); }
+}
+.lp-mini b { white-space: nowrap; }
+
+/* Cabeçalho: mesma margem lateral do conteúdo em qualquer largura (antes encostava nas bordas entre 721 e 1300 px). */
+@media (min-width: 721px) {
+  .lp-header { width: calc(100% - 2 * clamp(16px, 3.4vw, 48px)); margin-inline: auto; box-sizing: border-box; }
+}
+
+/* Tablet: em "Um pedido, três telas", texto à esquerda e celular à direita, sem o vazio ao lado. */
+@media (min-width: 721px) and (max-width: 1080px) {
+  .lp-three-card { display: grid; grid-template-columns: 1fr min(270px, 44%); grid-template-rows: auto auto 1fr; column-gap: 28px; row-gap: 10px; padding-top: 32px; }
+  .lp-three-card > :not(.lp-phone) { grid-column: 1; }
+  .lp-three-card > .lp-phone { grid-column: 2; grid-row: 1 / span 4; align-self: end; margin: 0 0 -6px; width: 100%; }
+}
