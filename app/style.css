@@ -46,6 +46,19 @@ body {
 .pitou-lockup { display: block; overflow: visible; }
 .pitou-mark { flex: 0 0 auto; display: block; }
 
+/* Animação do P: a rota se desenha e termina no ponto de chegada, com dois pulsos */
+.pitou-route { stroke-dasharray: 1 2; animation: pitou-draw 1.3s cubic-bezier(.65, 0, .35, 1) both; }
+.pitou-dot, .pitou-ring { transform-box: fill-box; transform-origin: center; }
+.pitou-dot { animation: pitou-pop .5s cubic-bezier(.34, 1.56, .64, 1) 1.05s both; }
+.pitou-ring { opacity: 0; pointer-events: none; animation: pitou-pulse 1s ease-out 1.15s forwards; }
+.pitou-ring-2 { animation-delay: 1.4s; }
+@keyframes pitou-draw { 0% { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes pitou-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes pitou-pulse { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(3.6); } }
+@media (prefers-reduced-motion: reduce) {
+  .pitou-route, .pitou-dot, .pitou-ring { animation: none; }
+}
+
 /* Ilustrações da marca */
 .pt-art { display: inline-block; line-height: 0; }
 .pt-art svg { display: block; width: 100%; height: auto; }
