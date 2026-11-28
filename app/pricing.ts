@@ -1,6 +1,6 @@
 // Valores do plano comercial do Pitou. Altere aqui para atualizar a página inteira.
 export const pricing = {
-  base: 299,
+  base: 199,
   includedCouriers: 5,
   extraCourier: 50,
   menu: 49.9,

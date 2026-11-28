@@ -78,7 +78,7 @@ await step("Fim do teste bloqueia painel e cardápio, mas não a tela de assinat
   assert.equal(b.status, 200);
   assert.equal(b.data.access.active, false);
   assert.equal(b.data.paymentsConfigured, true);
-  assert.equal(b.data.plan.monthly, 348.9);
+  assert.equal(b.data.plan.monthly, 248.9);
 });
 await step("Erro do Mercado Pago aparece em português, sem liberar nada", async () => {
   // O servidor falso recusa e-mails @gmail.com como o Mercado Pago faz com conta real em credenciais de teste.
@@ -93,12 +93,12 @@ await step("Assinar cria a assinatura no Mercado Pago com o valor certo e não l
   const r = await owner("/api/painel/billing/subscribe", { body: { payer_email: "Pagador@Teste.com", extra_couriers: 2, menu_enabled: true } });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   assert.match(r.data.init_point, /^https:\/\/www\.mercadopago\.com\.br\//);
-  assert.equal(r.data.amount, 448.9);
+  assert.equal(r.data.amount, 348.9);
   const calls = await (await fetch(mpUrl + "/__test/calls")).json();
   const created = calls.filter(c => c.method === "POST" && c.url === "/preapproval").at(-1);
   assert.equal(created.body.external_reference, eid);
   assert.equal(created.body.payer_email, "pagador@teste.com");
-  assert.equal(created.body.auto_recurring.transaction_amount, 448.9);
+  assert.equal(created.body.auto_recurring.transaction_amount, 348.9);
   assert.equal(created.body.auto_recurring.frequency_type, "months");
   assert.equal(created.body.auto_recurring.currency_id, "BRL");
   assert.equal(created.body.back_url, base + "/painel?assinatura=retorno");
@@ -116,7 +116,7 @@ await step("Webhook válido libera o painel após o pagamento", async () => {
   assert.equal(p.status, 200);
   assert.equal(p.data.access.reason, "paid");
   assert.equal(p.data.subscription.status, "authorized");
-  assert.equal(p.data.subscription.amount, 448.9);
+  assert.equal(p.data.subscription.amount, 348.9);
   assert.ok(new Date(p.data.subscription.paidUntil) > new Date(Date.now() + 25 * 864e5));
   assert.equal(p.data.plan.extraCouriers, 2);
   assert.equal((await fetch(`${base}/m/${slug}`)).status, 200);
@@ -129,8 +129,8 @@ await step("Mudar vagas atualiza o valor no Mercado Pago", async () => {
   assert.equal(r.status, 200);
   assert.equal(r.data.billing, "updated");
   const pre = await (await fetch(`${mpUrl}/preapproval/${preId}`, { headers: { Authorization: "Bearer TEST-fake-token" } })).json();
-  assert.equal(pre.auto_recurring.transaction_amount, 498.9);
-  assert.equal((await owner("/api/painel/billing")).data.subscription.amount, 498.9);
+  assert.equal(pre.auto_recurring.transaction_amount, 398.9);
+  assert.equal((await owner("/api/painel/billing")).data.subscription.amount, 398.9);
 });
 await step("Cancelar mantém o acesso até o fim do mês pago", async () => {
   const r = await owner("/api/painel/billing/cancel", { body: {} });
