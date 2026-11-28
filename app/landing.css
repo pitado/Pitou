@@ -475,3 +475,10 @@
 /* Menu Digital: foto real cobrindo o cartão; o desenho fica por baixo como reserva. */
 .lp-food-art { position: relative; overflow: hidden; }
 .lp-food-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+/* Topo: entregador maior; a borda dele passa por trás do celular, sem cobrir a tela nem os selos. */
+@media (min-width: 721px) {
+  .lp-hero-person { left: 0; width: 54%; z-index: 1; }
+  .lp-hero-art > .lp-phone { z-index: 2; }
+  .lp-hero-art > .lp-float { z-index: 3; }
+}
+.lp-phone-cta { white-space: nowrap; }
