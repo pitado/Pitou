@@ -1,3 +1,4 @@
+import { runtimeEnv } from "../../../../lib/runtime-env";
 import { NextResponse } from "next/server";
 import { db } from "../../../../lib/db";
 export const runtime="nodejs";
@@ -47,7 +48,7 @@ async function cacheKey(origin:Point,destination:Point,demo:boolean){
 export async function POST(request:Request){
  const originHeader=request.headers.get("origin");
  if(originHeader&&originHeader!==new URL(request.url).origin)return reply({error:"Origem não autorizada."},403);
- const token=process.env.MAPBOX_ACCESS_TOKEN;
+ const token=runtimeEnv("MAPBOX_ACCESS_TOKEN");
  if(!token)return reply({error:"Mapbox ainda não configurado.",code:"not_configured"},503);
  let body:RouteBody;
  try{body=await request.json();}catch{return reply({error:"Solicitação inválida."},400);}

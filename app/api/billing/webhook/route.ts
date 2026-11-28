@@ -1,3 +1,4 @@
+import { runtimeEnv } from "../../../../lib/runtime-env";
 import { NextResponse } from "next/server";
 import { db } from "../../../../lib/db";
 import { getAuthorizedPayment, getPreapproval, MercadoPagoError, syncPreapproval, validWebhookSignature } from "../../../../lib/billing";
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
   const topic = String(url.searchParams.get("type") || url.searchParams.get("topic") || body.type || body.topic || "");
   const dataId = String(url.searchParams.get("data.id") || url.searchParams.get("id") || body.data?.id || "").slice(0, 80);
 
-  const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
+  const secret = runtimeEnv("MERCADOPAGO_WEBHOOK_SECRET");
   if (secret && !(await validWebhookSignature(req, dataId, secret))) return reply(401, { error: "assinatura inválida" });
   if (!dataId || !/^[\w-]+$/.test(dataId)) return reply(200, { ignored: true });
 

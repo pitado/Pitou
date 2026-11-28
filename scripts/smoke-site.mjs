@@ -53,9 +53,11 @@ await check("Página de demonstração",async()=>{
  assert.match(String(res.body),/Demonstração de entregas/i,"/demo");
 });
 await check("Neon e endpoint de saúde",async()=>{
- const res=await request("/api/health");
- assert.equal(res.status,200,"saúde: "+JSON.stringify(res.body));
- assert.equal(res.body.database,"connected");
+ const results=await Promise.all(Array.from({length:5},()=>request("/api/health",{headers:{"Cache-Control":"no-cache"}})));
+ for(const res of results){
+  assert.equal(res.status,200,"saúde: "+JSON.stringify(res.body));
+  assert.equal(res.body.database,"connected");
+ }
 });
 await check("Configuração do mapa não revela a chave",async()=>{
  const res=await request("/api/maps/config");

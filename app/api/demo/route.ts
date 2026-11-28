@@ -22,7 +22,11 @@ export async function GET(request: Request) {
       sql`SELECT o.id, o.customer_name, o.destination, o.status, o.customer_ready, o.tracking_token, o.courier_access_token, o.courier_id, o.created_at, o.delivered_at, o.destination_latitude, o.destination_longitude, c.name AS courier_name, l.latitude, l.longitude, l.accuracy_m, l.location_source, l.updated_at AS location_updated_at FROM public.orders o LEFT JOIN public.couriers c ON c.id=o.courier_id LEFT JOIN public.order_locations l ON l.order_id=o.id WHERE o.demo_session_id=${session.id}::uuid ORDER BY o.created_at DESC LIMIT 40`
     ]);
     return reply({ session: { expires_at: session.expires_at }, couriers, orders });
-  } catch { return reply({ error: "Não foi possível consultar os pedidos no Neon." }, 503); }
+  } catch (err) {
+    const code = (err as { code?: unknown } | null)?.code;
+    console.error("demo: consulta falhou", typeof code === "string" ? code : "database_unavailable");
+    return reply({ error: "Não foi possível consultar os pedidos no Neon." }, 503);
+  }
 }
 export async function POST(request: Request) {
   const origin=request.headers.get("origin");
@@ -72,5 +76,9 @@ export async function POST(request: Request) {
       return reply({ ok: true });
     }
     return reply({ error: "Ação não reconhecida." }, 400);
-  } catch { return reply({ error: "Não foi possível atualizar o ambiente no Neon." }, 503); }
+  } catch (err) {
+    const code = (err as { code?: unknown } | null)?.code;
+    console.error("demo: atualização falhou", typeof code === "string" ? code : "database_unavailable");
+    return reply({ error: "Não foi possível atualizar o ambiente no Neon." }, 503);
+  }
 }

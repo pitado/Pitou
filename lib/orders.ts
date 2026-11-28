@@ -1,3 +1,4 @@
+import { runtimeEnv } from "./runtime-env";
 import { db } from "./db";
 
 export const activeStatuses = ["preparing", "on_route", "arrived"] as const;
@@ -72,7 +73,7 @@ export async function changeStatus(orderId: string, next: Status, actor: Actor, 
 
 /** Geocodificação opcional pelo Mapbox, usada só quando MAPBOX_ACCESS_TOKEN existe. */
 export async function geocode(address: string, near?: { lat: number; lng: number } | null) {
-  const token = process.env.MAPBOX_ACCESS_TOKEN;
+  const token = runtimeEnv("MAPBOX_ACCESS_TOKEN");
   if (!token || address.length < 5) return null;
   const url = new URL("https://api.mapbox.com/search/geocode/v6/forward");
   url.searchParams.set("q", address);

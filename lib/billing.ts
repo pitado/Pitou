@@ -1,3 +1,4 @@
+import { runtimeEnv } from "./runtime-env";
 // Assinatura mensal do Pitou pelo Mercado Pago (API de assinaturas "preapproval", sem plano associado:
 // cada estabelecimento tem o próprio valor, que muda com entregadores adicionais e o Menu Digital).
 //
@@ -13,7 +14,7 @@ import { safeEqual, toHex } from "./security";
 import { estimateMonthly, pricing } from "../app/pricing";
 
 // MERCADOPAGO_API_URL só existe para testes locais com um servidor falso; em produção fica vazio.
-const MP_API = process.env.MERCADOPAGO_API_URL || "https://api.mercadopago.com";
+const mpApi = () => runtimeEnv("MERCADOPAGO_API_URL") || "https://api.mercadopago.com";
 const DEFAULT_TRIAL_DAYS = 7;
 const GRACE_DAYS = 5;
 
@@ -30,12 +31,12 @@ export type Access = { active: boolean; reason: AccessReason; trialEndsAt: strin
 export const billingColumns = "e.created_at,e.trial_ends_at,e.billing_exempt,e.subscription_status,e.paid_until";
 
 export function trialDays() {
-  const raw = process.env.PITOU_TRIAL_DAYS;
+  const raw = runtimeEnv("PITOU_TRIAL_DAYS");
   const n = raw === undefined || raw === "" ? DEFAULT_TRIAL_DAYS : Number(raw);
   return Number.isInteger(n) && n >= 0 && n <= 90 ? n : DEFAULT_TRIAL_DAYS;
 }
 export function isAdminEmail(email: string) {
-  const list = (process.env.PITOU_ADMIN_EMAILS || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  const list = (runtimeEnv("PITOU_ADMIN_EMAILS") || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
   return list.includes(email.trim().toLowerCase());
 }
 const iso = (v: string | Date | null | undefined) => v ? new Date(v).toISOString() : null;
@@ -65,10 +66,10 @@ export function monthlyAmount(extraCouriers: number, menuEnabled: boolean) {
 export class MercadoPagoError extends Error {
   constructor(message: string, public status: number, public detail?: unknown) { super(message); }
 }
-export const mercadoPagoConfigured = () => Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN);
+export const mercadoPagoConfigured = () => Boolean(runtimeEnv("MERCADOPAGO_ACCESS_TOKEN"));
 /** "test" com credenciais de teste (TEST-...): só usuários de teste do Mercado Pago conseguem pagar. */
 export const mercadoPagoMode = (): "test" | "live" | null => {
-  const t = process.env.MERCADOPAGO_ACCESS_TOKEN || "";
+  const t = runtimeEnv("MERCADOPAGO_ACCESS_TOKEN") || "";
   return !t ? null : t.startsWith("TEST-") ? "test" : "live";
 };
 
@@ -88,9 +89,9 @@ export function friendlyMercadoPagoError(err: MercadoPagoError): string {
 }
 
 async function mp<T = Record<string, unknown>>(path: string, init: { method?: string; body?: unknown; idempotencyKey?: string } = {}): Promise<T> {
-  const token = process.env.MERCADOPAGO_ACCESS_TOKEN;
+  const token = runtimeEnv("MERCADOPAGO_ACCESS_TOKEN");
   if (!token) throw new MercadoPagoError("Pagamento ainda não configurado. Fale com a equipe Pitou.", 503);
-  const res = await fetch(MP_API + path, {
+  const res = await fetch(mpApi() + path, {
     method: init.method || (init.body ? "POST" : "GET"),
     headers: {
       Authorization: `Bearer ${token}`,
@@ -174,7 +175,7 @@ export async function validWebhookSignature(req: Request, dataId: string, secret
 }
 
 export function publicBase(req: Request) {
-  const configured = process.env.PITOU_PUBLIC_URL;
+  const configured = runtimeEnv("PITOU_PUBLIC_URL");
   if (configured) return configured.replace(/\/$/, "");
   return new URL(req.url).origin;
 }

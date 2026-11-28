@@ -10,7 +10,11 @@ import { estimateMonthly, pricing } from "../app/pricing";
 export async function withAccount(req: Request, handler: (account: Account) => Promise<Response>, options: { allowUnpaid?: boolean } = {}): Promise<Response> {
   if (req.method !== "GET" && !originAllowed(req)) return fail("Origem não autorizada", 403);
   let account: Account | null;
-  try { account = await currentAccount(req); } catch { return fail("Serviço indisponível. Verifique o banco.", 503); }
+  try { account = await currentAccount(req); } catch (err) {
+    const code = (err as { code?: unknown } | null)?.code;
+    console.error("painel: consulta da sessão falhou", typeof code === "string" ? code : "database_unavailable");
+    return fail("Serviço indisponível. Verifique o banco.", 503);
+  }
   if (!account) return fail("Sua sessão expirou. Entre novamente.", 401);
   if (!account.access.active && !options.allowUnpaid)
     return fail("Ative a assinatura do Pitou para usar o painel.", 402, { code: "payment_required" });
