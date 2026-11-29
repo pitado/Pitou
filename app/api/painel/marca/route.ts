@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     const url = `/api/marca/${eid}/${kind}?v=${Date.now().toString(36)}`;
     await link(eid, kind, url);
     return ok({ ok: true, url });
-  });
+  }, { permission: "manage" });
 }
 
 // Remove a logo (volta o "P" do Pitou) ou a imagem de fundo. /api/painel/marca?kind=logo|fundo
@@ -55,5 +55,5 @@ export async function DELETE(req: Request) {
     await db().query("DELETE FROM establishment_images WHERE establishment_id=$1 AND kind=$2", [establishment.id, kind]);
     await link(establishment.id, kind, null);
     return ok({ ok: true });
-  });
+  }, { permission: "manage" });
 }

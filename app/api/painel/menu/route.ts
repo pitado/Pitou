@@ -12,7 +12,7 @@ export async function GET(req: Request) {
       `SELECT id,name,description,category,price::float8 AS price,photo_url,available,position
        FROM menu_products WHERE establishment_id=$1 ORDER BY category NULLS LAST,position,name`, [establishment.id]);
     return ok({ products: rows });
-  });
+  }, { permission: "manage" });
 }
 
 export async function POST(req: Request) {
@@ -26,5 +26,5 @@ export async function POST(req: Request) {
       [establishment.id, f.name, f.description, f.category, f.price, f.photo, f.available, MAX_PRODUCTS]);
     if (!rows.length) return fail(`Limite de ${MAX_PRODUCTS} produtos atingido`, 409);
     return ok({ id: rows[0].id }, 201);
-  });
+  }, { permission: "manage" });
 }

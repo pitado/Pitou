@@ -7,6 +7,7 @@ import BrandFont from "../components/BrandFont";
 import { brandStyle, type Theme } from "../../lib/brand";
 import { api, ApiError } from "../components/client";
 import type { Overview } from "./types";
+import { can, type Permission } from "../../lib/roles";
 import OrdersTab from "./OrdersTab";
 import HistoryTab from "./HistoryTab";
 import CouriersTab from "./CouriersTab";
@@ -17,14 +18,14 @@ import BrandTab from "./BrandTab";
 import Subscription from "./Subscription";
 
 const tabs = [
-  { id: "pedidos", label: "Pedidos", icon: ClipboardList },
-  { id: "historico", label: "Histórico", icon: History },
-  { id: "entregadores", label: "Entregadores", icon: Bike },
-  { id: "clientes", label: "Clientes e cashback", icon: Gift },
-  { id: "cardapio", label: "Cardápio digital", icon: MenuSquare },
-  { id: "marca", label: "Sua marca", icon: Palette },
-  { id: "conta", label: "Conta e plano", icon: Settings },
-] as const;
+  { id: "pedidos", label: "Pedidos", icon: ClipboardList, need: "orders" },
+  { id: "historico", label: "Histórico", icon: History, need: "orders" },
+  { id: "entregadores", label: "Entregadores", icon: Bike, need: "manage" },
+  { id: "clientes", label: "Clientes e cashback", icon: Gift, need: "manage" },
+  { id: "cardapio", label: "Cardápio digital", icon: MenuSquare, need: "manage" },
+  { id: "marca", label: "Sua marca", icon: Palette, need: "manage" },
+  { id: "conta", label: "Conta e plano", icon: Settings, need: "orders" },
+] as const satisfies readonly { id: string; label: string; need: Permission; icon: unknown }[];
 type Tab = (typeof tabs)[number]["id"];
 const POLL_MS = 8000;
 
@@ -73,6 +74,11 @@ export default function Panel() {
     location.replace("/entrar");
   }
 
+  const role = data?.user.role;
+  // Enquanto carrega, mostra só o que qualquer pessoa da equipe vê.
+  const visible = tabs.filter(t => can(role ?? "staff", t.need));
+  const current = visible.some(t => t.id === tab) ? tab : "pedidos";
+  const label = (t: (typeof tabs)[number]) => t.id === "conta" && role && !can(role, "owner") ? "Minha conta" : t.label;
   const look = live ?? { color: data?.establishment.brand_color ?? null, theme: data?.establishment.theme ?? {} };
   return <div className="pt" style={brandStyle(look.color, look.theme) as CSSProperties}>
     <BrandFont theme={look.theme} />
@@ -83,25 +89,25 @@ export default function Panel() {
         <button className="pt-btn pt-btn-light pt-btn-sm" style={{ marginLeft: "auto" }} onClick={logout}><LogOut size={16} aria-hidden="true" /> Sair</button>
       </div>
       {!blocked && <nav className="pt-tabs" role="tablist" aria-label="Seções do painel">
-        {tabs.map(t => <button key={t.id} role="tab" className="pt-tab" aria-selected={tab === t.id} onClick={() => choose(t.id)}>
-          <t.icon size={17} aria-hidden="true" /> {t.label}
+        {visible.map(t => <button key={t.id} role="tab" className="pt-tab" aria-selected={current === t.id} onClick={() => choose(t.id)}>
+          <t.icon size={17} aria-hidden="true" /> {label(t)}
         </button>)}
       </nav>}
     </header>
     <main className="pt-main">
       {error && <p className="pt-error" role="alert">{error}</p>}
       {blocked && <Subscription blocked onChange={refresh} />}
-      {data?.access.reason === "trial" && tab !== "conta" && <p className="pt-card pt-small">
+      {data?.access.reason === "trial" && current !== "conta" && can(role, "owner") && <p className="pt-card pt-small">
         Teste grátis até {new Date(data.access.trialEndsAt || "").toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. <a href="#conta" onClick={e => { e.preventDefault(); choose("conta"); }}>Assine em Conta e plano</a> para continuar depois disso.
       </p>}
       {blocked ? null : !data ? !error && <p className="pt-muted">Carregando o painel…</p> : <>
-        {tab === "pedidos" && <OrdersTab data={data} refresh={refresh} goTo={choose} />}
-        {tab === "historico" && <HistoryTab couriers={data.couriers} />}
-        {tab === "entregadores" && <CouriersTab data={data} refresh={refresh} />}
-        {tab === "clientes" && <CustomersTab data={data} refresh={refresh} />}
-        {tab === "cardapio" && <MenuTab data={data} refresh={refresh} />}
-        {tab === "marca" && <BrandTab data={data} refresh={refresh} onLive={setLive} />}
-        {tab === "conta" && <AccountTab data={data} refresh={refresh} />}
+        {current === "pedidos" && <OrdersTab data={data} refresh={refresh} goTo={choose} />}
+        {current === "historico" && <HistoryTab couriers={data.couriers} />}
+        {current === "entregadores" && <CouriersTab data={data} refresh={refresh} />}
+        {current === "clientes" && <CustomersTab data={data} refresh={refresh} />}
+        {current === "cardapio" && <MenuTab data={data} refresh={refresh} />}
+        {current === "marca" && <BrandTab data={data} refresh={refresh} onLive={setLive} />}
+        {current === "conta" && <AccountTab data={data} refresh={refresh} />}
       </>}
     </main>
   </div>;
