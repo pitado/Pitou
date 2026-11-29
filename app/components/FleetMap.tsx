@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Map as LibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { loadMaplibre } from "./maplibre";
+import "mapbox-gl/dist/mapbox-gl.css";
+import { loadMapEngine } from "./maplibre";
 import { paintPitou } from "./LiveMap";
 
 type Point = { lat: number; lng: number };
@@ -30,10 +31,10 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
     if (!hasPoint || map.current || !box.current) return;
     let cancelled = false;
     (async () => {
-      const lib = await loadMaplibre();
+      const { lib, style } = await loadMapEngine();
       if (cancelled || !box.current || !first.current) return;
       const instance = new lib.Map({
-        container: box.current, style: "https://tiles.openfreemap.org/styles/positron",
+        container: box.current, style,
         center: [first.current.lng, first.current.lat], zoom: 13, attributionControl: false,
       });
       instance.addControl(new lib.AttributionControl({ compact: true }), "bottom-left");
@@ -52,7 +53,7 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
     if (!instance || !ready) return;
     let cancelled = false;
     (async () => {
-      const lib = await loadMaplibre();
+      const { lib } = await loadMapEngine();
       if (cancelled) return;
       const wanted = new Map<string, { point: Point; make: () => HTMLElement; update: (el: HTMLElement) => void }>();
       if (store) wanted.set("store", {

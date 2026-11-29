@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { GeoJSONSource, Map as LibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { loadMaplibre } from "./maplibre";
+import "mapbox-gl/dist/mapbox-gl.css";
+import { loadMapEngine } from "./maplibre";
 
 type Point = { lat: number; lng: number };
 type Props = {
@@ -22,44 +23,95 @@ const icons = {
   store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20v3a2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0Z"/>',
 };
 
-// Marcadores no estilo Pitou: o destino é o ponto final da rota, como na logo.
+// Marcadores no estilo do mapa ilustrado da home (CityMap): o destino é um pino limão com
+// pulso no chão; o entregador é um círculo limão com halo e seta.
 function markerElement(kind: "courier" | "destination" | "store", label: string) {
   const el = document.createElement("div");
   el.setAttribute("role", "img");
   el.setAttribute("aria-label", label);
-  el.className = "pt-marker pt-marker-" + kind;
-  el.innerHTML = kind === "destination" ? "<i></i>"
+  el.className = kind === "destination" ? "pt-marker-pin" : "pt-marker pt-marker-" + kind;
+  el.innerHTML = kind === "destination" ? PIN_SVG
+    : kind === "courier" ? '<span class="pt-marker-halo"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L19 20 L12 16 L5 20 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
     : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[kind]}</svg>`;
   return el;
 }
 
+export const PIN_SVG = '<span class="pt-pin-pulse"></span><span class="pt-pin-pulse b"></span><svg class="pt-pin" viewBox="-19 -52 38 56" aria-hidden="true"><ellipse cy="1" rx="9" ry="3.5" fill="#000" fill-opacity=".55"/><path d="M0 0 C-4 -9 -16 -16 -16 -31 A16 16 0 1 1 16 -31 C16 -16 4 -9 0 0 Z" fill="var(--lime, #C3EA5C)" stroke="#05070C" stroke-width="3" stroke-linejoin="round"/><path d="M-9 -40 A11 11 0 0 1 4 -43" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round"/><circle cy="-31" r="7" fill="#05070C"/><circle cy="-31" r="2.8" fill="var(--lime, #C3EA5C)"/></svg>';
+
+// Cores do mapa ilustrado da home, aplicadas no mapa real.
+export const MAP_COLORS = {
+  ground: "#0C0F16", block: "#131824", building: "#1C2230", buildingSide: "#0A0D14",
+  water: "#0F2635", waterLine: "#183447", park: "#141E15", parkDeep: "#1A2918",
+  roadMain: "#252D3D", roadMinor: "#1D2432", roadCasing: "#0A0D14", rail: "#1B2130", boundary: "#2A3142",
+  label: "#9AA4BA", labelWater: "#5E8FA8", halo: "#0B0E15",
+};
+
 // Pinta o mapa base (OpenFreeMap Positron) com as cores do Pitou: fundo escuro, ruas
-// discretas, verde só nos parques. Funciona pelo tipo de camada, então não depende dos nomes exatos.
+// discretas, verde só nos parques, prédios em leve relevo. Funciona pelo tipo de camada,
+// então não depende dos nomes exatos.
 export function paintPitou(map: LibreMap) {
+  const c = MAP_COLORS;
   const set = (id: string, prop: string, value: unknown) => { try { map.setPaintProperty(id, prop as never, value as never); } catch { /* camada sem essa propriedade */ } };
-  for (const layer of map.getStyle().layers || []) {
+  const lay = (id: string, prop: string, value: unknown) => { try { map.setLayoutProperty(id, prop as never, value as never); } catch { /* idem */ } };
+  let buildingLayer: { source: string; sourceLayer?: string; before?: string } | null = null;
+  const layers = map.getStyle().layers || [];
+  layers.forEach((layer, i) => {
     const id = layer.id, name = (id + " " + ("source-layer" in layer ? layer["source-layer"] || "" : "")).toLowerCase();
-    if (layer.type === "background") set(id, "background-color", "#0E1118");
+    if (layer.type === "background") set(id, "background-color", c.ground);
     else if (layer.type === "fill") {
-      const color = /water|ocean|lake|river/.test(name) ? "#0F1B26"
-        : /park|grass|wood|forest|landcover|green|garden|cemetery|pitch/.test(name) ? "#16201A"
-        : /building/.test(name) ? "#181D29" : "#11151E";
-      set(id, "fill-color", color); set(id, "fill-outline-color", color); set(id, "fill-opacity", 1);
-    } else if (layer.type === "fill-extrusion") set(id, "fill-extrusion-color", "#181D29");
+      const color = /water|ocean|lake|river/.test(name) ? c.water
+        : /wood|forest/.test(name) ? c.parkDeep
+        : /park|grass|landcover|green|garden|cemetery|pitch/.test(name) ? c.park
+        : /building/.test(name) ? c.building : c.block;
+      // No Mapbox os parques ficam dentro da camada "landuse", separados pela classe.
+      const value = color === c.block && /landuse|landcover/.test(name)
+        ? ["match", ["get", "class"], ["park", "grass", "garden", "pitch", "cemetery", "scrub"], c.park, ["wood", "forest"], c.parkDeep, c.block]
+        : color;
+      set(id, "fill-color", value); set(id, "fill-outline-color", value); set(id, "fill-opacity", 1);
+      if (/building/.test(name) && "source" in layer && !buildingLayer) buildingLayer = { source: layer.source as string, sourceLayer: layer["source-layer"], before: layers[i + 1]?.id };
+    } else if (layer.type === "fill-extrusion") set(id, "fill-extrusion-color", c.building);
     else if (layer.type === "line") {
-      const color = /water|river|stream|canal/.test(name) ? "#13222E"
-        : /boundary|admin/.test(name) ? "#2A3142"
-        : /rail/.test(name) ? "#1B2130"
-        : /casing|outline/.test(name) ? "#0A0D14"
-        : /motorway|trunk|primary|major/.test(name) ? "#2C3447" : "#202634";
+      const color = /water|river|stream|canal/.test(name) ? c.waterLine
+        : /boundary|admin/.test(name) ? c.boundary
+        : /rail/.test(name) ? c.rail
+        : /casing|outline|-case/.test(name) ? c.roadCasing
+        : /motorway|trunk|primary|major|secondary/.test(name) ? c.roadMain : c.roadMinor;
       set(id, "line-color", color);
     } else if (layer.type === "symbol") {
-      set(id, "text-color", /water/.test(name) ? "#4A6275" : "#8A94AD");
-      set(id, "text-halo-color", "#0B0E15");
+      const road = /road|highway|street|transportation/.test(name);
+      set(id, "text-color", /water/.test(name) ? c.labelWater : c.label);
+      set(id, "text-opacity", road ? .7 : .85);
+      set(id, "text-halo-color", c.halo);
       set(id, "text-halo-width", 1.4);
-      set(id, "icon-opacity", .55);
+      set(id, "icon-opacity", .5);
+      if (road) { lay(id, "text-transform", "uppercase"); lay(id, "text-letter-spacing", .12); }
     }
+  });
+  // Prédios em relevo a partir do zoom de rua, como os quarteirões do mapa da home.
+  const b = buildingLayer as { source: string; sourceLayer?: string; before?: string } | null;
+  if (b && !map.getLayer("pt-buildings-3d")) {
+    try {
+      map.addLayer({
+        id: "pt-buildings-3d", type: "fill-extrusion", source: b.source, ...(b.sourceLayer ? { "source-layer": b.sourceLayer } : {}), minzoom: 14.5,
+        paint: {
+          "fill-extrusion-color": c.building,
+          "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.5, ["coalesce", ["get", "render_height"], ["get", "height"], 9]],
+          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], ["get", "min_height"], 0],
+          "fill-extrusion-opacity": .92,
+          "fill-extrusion-vertical-gradient": true,
+        },
+      } as never, b.before);
+    } catch { /* estilo sem prédios */ }
   }
+}
+
+/** Camadas da rota no estilo Pitou: brilho limão, contorno escuro, linha limão e pontos. */
+export function addRouteLayers(map: LibreMap, sourceId: string, lime: string) {
+  const round = { "line-cap": "round", "line-join": "round" } as const;
+  map.addLayer({ id: sourceId + "-glow", type: "line", source: sourceId, paint: { "line-color": lime, "line-width": 18, "line-blur": 12, "line-opacity": .5 }, layout: round });
+  map.addLayer({ id: sourceId + "-casing", type: "line", source: sourceId, paint: { "line-color": "#05070C", "line-width": 12, "line-opacity": .8 }, layout: round });
+  map.addLayer({ id: sourceId, type: "line", source: sourceId, paint: { "line-color": lime, "line-width": 7 }, layout: round });
+  map.addLayer({ id: sourceId + "-dots", type: "line", source: sourceId, paint: { "line-color": "#0B1208", "line-width": 2.5, "line-opacity": .4, "line-dasharray": [0, 4] }, layout: round });
 }
 
 export default function LiveMap({ courier, destination, store, routeToken, emptyText, height }: Props) {
@@ -78,14 +130,16 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
     if (!hasPoint || map.current || !box.current) return;
     let cancelled = false;
     (async () => {
-      const lib = await loadMaplibre();
+      const { lib, style } = await loadMapEngine();
       if (cancelled || !box.current || !firstPoint.current) return;
       const center = firstPoint.current;
       const instance = new lib.Map({
         container: box.current,
-        style: "https://tiles.openfreemap.org/styles/positron",
+        style,
         center: [center.lng, center.lat],
         zoom: 14,
+        pitch: 35,
+        maxPitch: 60,
         attributionControl: false,
       });
       instance.addControl(new lib.AttributionControl({ compact: true }), "bottom-left");
@@ -93,9 +147,7 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
       instance.on("load", () => {
         paintPitou(instance);
         instance.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        const round = { "line-cap": "round", "line-join": "round" } as const;
-        instance.addLayer({ id: "route-casing", type: "line", source: "route", paint: { "line-color": "#080A10", "line-width": 11, "line-opacity": .85 }, layout: round });
-        instance.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": (box.current && getComputedStyle(box.current).getPropertyValue("--lime").trim()) || "#C3EA5C", "line-width": 6 }, layout: round });
+        addRouteLayers(instance, "route", (box.current && getComputedStyle(box.current).getPropertyValue("--lime").trim()) || "#C3EA5C");
         setStyleReady(true);
       });
       map.current = instance;
@@ -112,7 +164,7 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
     if (!instance || !ready) return;
     let cancelled = false;
     (async () => {
-      const lib = await loadMaplibre();
+      const { lib } = await loadMapEngine();
       if (cancelled) return;
       const entries = { courier, destination, store } as const;
       for (const kind of ["store", "destination", "courier"] as const) {
@@ -122,18 +174,18 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
         if (existing) existing.setLngLat([p.lng, p.lat]);
         else {
           const label = kind === "courier" ? "Entregador" : kind === "destination" ? "Destino" : "Estabelecimento";
-          markers.current[kind] = new lib.Marker({ element: markerElement(kind, label), anchor: "center" }).setLngLat([p.lng, p.lat]).addTo(instance);
+          markers.current[kind] = new lib.Marker({ element: markerElement(kind, label), anchor: kind === "destination" ? "bottom" : "center" }).setLngLat([p.lng, p.lat]).addTo(instance);
         }
       }
       const pts = [courier, destination, store].filter(Boolean) as Point[];
       const key = [courier ? "c" : "", destination ? "d" : "", store ? "s" : ""].join("");
       if (pts.length && key !== fitted.current) {
         fitted.current = key;
-        if (pts.length === 1) instance.easeTo({ center: [pts[0].lng, pts[0].lat], zoom: 15 });
+        if (pts.length === 1) instance.easeTo({ center: [pts[0].lng, pts[0].lat], zoom: 15.5 });
         else {
           const bounds = new lib.LngLatBounds();
           pts.forEach(p => bounds.extend([p.lng, p.lat]));
-          instance.fitBounds(bounds, { padding: { top: 80, bottom: 50, left: 50, right: 70 }, maxZoom: 16, duration: 600 });
+          instance.fitBounds(bounds, { padding: { top: 80, bottom: 80, left: 60, right: 90 }, maxZoom: 16, duration: 600 });
         }
       }
     })();
