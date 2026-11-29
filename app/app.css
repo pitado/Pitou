@@ -728,3 +728,11 @@ button.pt-fleet-courier.stale { background: #6B7387; color: #0B0E15; }
   .pt-import-table td[data-label=""]::before { content: none; }
   .pt-import-table .pt-input, .pt-import-table td[data-label="Nome"] .pt-input, .pt-import-table td[data-label="Descrição"] .pt-input { min-width: 0; width: 100%; }
 }
+/* Pedidos do cardápio aguardando confirmação */
+.pt-inbox { border-color: var(--lime); }
+.pt-inbox h3 { display: inline-flex; align-items: center; gap: 8px; }
+.pt-inbox h3 svg { color: var(--lime); }
+.pt-inbox-count { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 999px; background: var(--lime); color: var(--lime-ink); }
+.pt-inbox-item { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+.pt-inbox-info { display: grid; gap: 3px; min-width: 0; flex: 1 1 280px; overflow-wrap: anywhere; }
+.pt-sent-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: var(--lime); color: var(--lime-ink); }

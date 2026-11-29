@@ -41,6 +41,15 @@ export async function POST(req: Request) {
     }
     if (useCashback > 0 && body.cashback_customer_id != null && body.cashback_customer_id !== customerId)
       return fail("O cliente mudou. Confira novamente o saldo de cashback.", 409);
+    // Pedido aceito do cardápio digital: marca como aceito antes de criar, para dois cliques não gerarem dois pedidos.
+    const menuOrderId = validUuid(body.menu_order_id) ? body.menu_order_id : null;
+    if (menuOrderId) {
+      const claimed = await sql.query(
+        "UPDATE menu_orders SET status='accepted',handled_at=now() WHERE id=$1 AND establishment_id=$2 AND status='pending' RETURNING id", [menuOrderId, eid]);
+      if (!claimed.length) return fail("Esse pedido do cardápio já foi aceito ou recusado.", 409);
+    }
+    let created = false;
+    try {
     let point = coordinate(body.destination_latitude, body.destination_longitude);
     if (!point) {
       const est = await sql.query("SELECT latitude,longitude FROM establishments WHERE id=$1", [eid]);
@@ -66,6 +75,8 @@ export async function POST(req: Request) {
           [eid, courierId, customerName, phone || null, destination, notes || null, total, customerId, useCashback, point?.lat ?? null, point?.lng ?? null, pay.method, pay.changeFor, pay.deliveryFee]);
         if (!rows.length) return fail("Saldo de cashback insuficiente para este cliente", 409);
         await sql.query("INSERT INTO delivery_updates(order_id,status,actor_type) VALUES($1,'preparing','establishment')", [rows[0].id]);
+        created = true;
+        if (menuOrderId) await sql.query("UPDATE menu_orders SET order_id=$1 WHERE id=$2", [rows[0].id, menuOrderId]);
         return ok({ order: rows[0] }, 201);
       } catch (err) {
         // Dois pedidos criados ao mesmo tempo podem disputar o mesmo número: tenta de novo.
@@ -73,5 +84,10 @@ export async function POST(req: Request) {
       }
     }
     return fail("Tente novamente", 503);
+    } finally {
+      // Não deu para criar: o pedido do cardápio volta para "aguardando confirmação".
+      if (menuOrderId && !created)
+        await sql.query("UPDATE menu_orders SET status='pending',handled_at=NULL WHERE id=$1 AND order_id IS NULL", [menuOrderId]).catch(() => {});
+    }
   });
 }

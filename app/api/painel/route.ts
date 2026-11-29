@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   return withAccount(req, async ({ establishment, user, access }) => {
     const sql = db();
     const id = establishment.id;
-    const [est, couriers, orders, stats] = await Promise.all([
+    const [est, couriers, orders, stats, menuOrders] = await Promise.all([
       sql.query(`SELECT id,name,slug,phone,address,legal_name,document,contact_email,latitude,longitude,logo_url,brand_color,customer_message,theme,menu_description,menu_enabled,
         extra_couriers,delivery_target_minutes,cashback_percent::float8 AS cashback_percent,cashback_min_order::float8 AS cashback_min_order,
         subscription_status,subscription_amount::float8 AS subscription_amount,subscription_payer_email,paid_until
@@ -43,6 +43,9 @@ export async function GET(req: Request) {
         count(*) FILTER (WHERE status='delivered' AND delivered_at-created_at<=make_interval(mins=>(SELECT delivery_target_minutes FROM establishments WHERE id=$1)))::int AS on_time
         FROM orders WHERE establishment_id=$1 AND demo_session_id IS NULL
           AND created_at>=date_trunc('day',now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'`, [id]),
+      // Pedidos do cardápio aguardando confirmação (das últimas 24 h). Se a tabela ainda não existir, o painel segue sem eles.
+      sql.query(`SELECT id,customer_name,customer_phone,destination,notes,items,total::float8 AS total,payment_method,change_for::float8 AS change_for,created_at
+        FROM menu_orders WHERE establishment_id=$1 AND status='pending' AND created_at>now()-interval '1 day' ORDER BY created_at`, [id]).catch(() => []),
     ]);
     const { subscription_status, subscription_amount, subscription_payer_email, paid_until, ...e } = est[0];
     const activeCouriers = couriers.filter(c => c.active).length;
@@ -52,7 +55,7 @@ export async function GET(req: Request) {
       plan: planSummary(Number(e.extra_couriers), Boolean(e.menu_enabled), activeCouriers),
       access,
       subscription: { status: subscription_status, amount: subscription_amount, payerEmail: subscription_payer_email, paidUntil: paid_until },
-      couriers, orders, today: stats[0],
+      couriers, orders, today: stats[0], menuOrders,
     });
   });
 }

@@ -13,7 +13,7 @@ import { parseOrderText, parsedFieldCount } from "../../lib/orderText";
 import {
   actorLabel, ago, amountToCharge, api, brl, minutesSince, paymentLabel, paymentText, phone, statusLabel, time, toPoint, whatsappUrl,
 } from "../components/client";
-import type { Courier, Order, Overview } from "./types";
+import type { Courier, MenuOrder, Order, Overview } from "./types";
 
 type Props = { data: Overview; refresh: () => Promise<void>; goTo: (tab: "entregadores") => void };
 type View = "lista" | "quadro" | "mapa";
@@ -23,6 +23,8 @@ type Draft = {
   delivery_fee?: string; payment_method?: string; change_for?: string; courier_id?: string;
   /** Mensagem colada fora do formulário (Ctrl+V na aba): o formulário abre com ela já lida. */
   pasted?: string;
+  /** Pedido do cardápio digital sendo aceito. */
+  menu_order_id?: string;
 };
 
 const active = (o: Order) => o.status === "preparing" || o.status === "on_route" || o.status === "arrived";
@@ -125,12 +127,13 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
   const unassigned = activeOrders.filter(o => !o.courier_id);
   const ready = activeOrders.filter(o => o.customer_ready);
 
-  // Alerta sonoro quando um pedido atrasa ou o cliente avisa que está pronto.
+  const menuOrders = data.menuOrders || [];
+  // Alerta sonoro quando um pedido atrasa, o cliente avisa que está pronto ou chega pedido do cardápio.
   useEffect(() => {
-    const keys = new Set([...late.map(o => "late:" + o.id), ...ready.map(o => "ready:" + o.id)]);
+    const keys = new Set([...late.map(o => "late:" + o.id), ...ready.map(o => "ready:" + o.id), ...menuOrders.map(o => "menu:" + o.id)]);
     if (alerted.current && sound && [...keys].some(k => !alerted.current!.has(k))) beep();
     alerted.current = keys;
-  }, [late.map(o => o.id).join(), ready.map(o => o.id).join(), sound]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [late.map(o => o.id).join(), ready.map(o => o.id).join(), menuOrders.map(o => o.id).join(), sound]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const matches = (o: Order) => {
     if (courierFilter && (courierFilter === "none" ? o.courier_id : o.courier_id !== courierFilter)) return false;
@@ -176,6 +179,8 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
         <button className="pt-btn pt-btn-sm" onClick={() => goTo("entregadores")}>Cadastrar entregadores</button>
       </> : <span>Nenhum entregador cadastrado ainda. Peça ao dono ou gerente para cadastrar.</span>}
     </div>}
+
+    {menuOrders.length > 0 && <MenuInbox orders={menuOrders} establishmentName={establishment.name} refresh={refresh} onAccept={m => setCreating(fromMenuOrder(m))} />}
 
     <div className="pt-card pt-toolbar">
       <div className="pt-segment" role="tablist" aria-label="Forma de ver os pedidos">
@@ -245,6 +250,49 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
     }} />}
     {created && <CreatedDialog order={orders.find(o => o.id === created) || null} establishmentName={establishment.name} onClose={() => setCreated(null)} />}
   </>;
+}
+
+const payWord: Record<string, string> = { pix: "Pix", dinheiro: "Dinheiro", cartao: "Cartão na entrega" };
+const itemsText = (m: MenuOrder) => m.items.map(i => `${i.qty}x ${i.name}`).join(", ");
+function fromMenuOrder(m: MenuOrder): Draft {
+  return {
+    menu_order_id: m.id, customer_name: m.customer_name, customer_phone: phone(m.customer_phone), destination: m.destination,
+    total_amount: m.total.toFixed(2).replace(".", ","), notes: [itemsText(m), m.notes].filter(Boolean).join(" · ").slice(0, 300),
+    payment_method: m.payment_method || undefined, change_for: m.change_for != null ? m.change_for.toFixed(2).replace(".", ",") : undefined,
+  };
+}
+
+/** Pedidos que chegaram pelo cardápio digital e esperam o estabelecimento aceitar ou recusar. */
+function MenuInbox({ orders, establishmentName, refresh, onAccept }: { orders: MenuOrder[]; establishmentName: string; refresh: () => Promise<void>; onAccept: (m: MenuOrder) => void }) {
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  async function reject(m: MenuOrder) {
+    setError("");
+    try { await api(`/api/painel/menu-orders/${m.id}`, { method: "PATCH", body: { action: "reject" } }); setConfirming(null); await refresh(); }
+    catch (err) { setError((err as Error).message); }
+  }
+  return <section className="pt-card pt-stack pt-inbox" aria-label="Pedidos do cardápio aguardando confirmação">
+    <div className="pt-between"><h3><Bell size={17} aria-hidden="true" /> Pedidos do cardápio aguardando confirmação</h3><b className="pt-inbox-count">{orders.length}</b></div>
+    {error && <p className="pt-error" role="alert">{error}</p>}
+    {orders.map(m => <article key={m.id} className="pt-inbox-item">
+      <div className="pt-inbox-info">
+        <span className="pt-order-title">{m.customer_name} · {brl(m.total)}</span>
+        <span className="pt-small">{itemsText(m)}</span>
+        <span className="pt-small pt-muted">{m.destination} · {phone(m.customer_phone)} · {time(m.created_at)}{m.payment_method ? " · " + payWord[m.payment_method] + (m.change_for ? ` (troco p/ ${brl(m.change_for)})` : "") : ""}</span>
+        {m.notes && <span className="pt-small pt-muted">Obs.: {m.notes}</span>}
+      </div>
+      <div className="pt-row">
+        {confirming === m.id ? <>
+          <button className="pt-btn pt-btn-danger pt-btn-sm" onClick={() => reject(m)}>Confirmar recusa</button>
+          <a className="pt-btn pt-btn-light pt-btn-sm" target="_blank" rel="noreferrer" href={whatsappUrl(m.customer_phone, `Olá, ${m.customer_name}! Aqui é ${establishmentName}. Infelizmente não vamos conseguir atender seu pedido agora.`)}><MessageCircle size={15} aria-hidden="true" /> Avisar cliente</a>
+          <button className="pt-btn pt-btn-light pt-btn-sm" onClick={() => setConfirming(null)}>Voltar</button>
+        </> : <>
+          <button className="pt-btn pt-btn-sm" onClick={() => onAccept(m)}><Check size={15} aria-hidden="true" /> Aceitar</button>
+          <button className="pt-btn pt-btn-light pt-btn-sm" onClick={() => setConfirming(m.id)}>Recusar</button>
+        </>}
+      </div>
+    </article>)}
+  </section>;
 }
 
 function TargetEditor({ target, refresh }: { target: number; refresh: () => Promise<void> }) {
@@ -665,7 +713,7 @@ function NewOrderDialog({ data, initial, onClose, onCreated }: { data: Overview;
     try {
       const at = point && point.address === f.destination.trim() ? point : null;
       const r = await api<{ order: { id: string } }>("/api/painel/orders", { body: {
-        ...form, cashback_used: cashbackToUse, cashback_customer_id: cashbackToUse > 0 ? customer?.id : undefined,
+        ...form, menu_order_id: initial.menu_order_id, cashback_used: cashbackToUse, cashback_customer_id: cashbackToUse > 0 ? customer?.id : undefined,
         destination_latitude: at?.lat, destination_longitude: at?.lng,
       } });
       onCreated(r.order.id);
@@ -674,8 +722,9 @@ function NewOrderDialog({ data, initial, onClose, onCreated }: { data: Overview;
 
   return <dialog ref={ref} className="pt-dialog" onClose={onClose}>
     <form onSubmit={submit}>
-      <div className="pt-between"><h2>Novo pedido</h2><button type="button" className="pt-icon-btn" aria-label="Fechar" onClick={onClose}><X size={18} /></button></div>
-      {!pasting ? <button type="button" className="pt-paste-btn" onClick={openPaste}>
+      <div className="pt-between"><h2>{initial.menu_order_id ? "Aceitar pedido do cardápio" : "Novo pedido"}</h2><button type="button" className="pt-icon-btn" aria-label="Fechar" onClick={onClose}><X size={18} /></button></div>
+      {initial.menu_order_id ? <p className="pt-small pt-muted">Pedido enviado pelo cliente no cardápio digital. Confira, escolha o entregador e aceite.</p>
+        : !pasting ? <button type="button" className="pt-paste-btn" onClick={openPaste}>
         <ClipboardPaste size={18} aria-hidden="true" /><span><b>Colar mensagem do WhatsApp</b><small>O Pitou preenche nome, telefone, endereço, valor e pagamento. Você só confere.</small></span>
       </button> : <div className="pt-paste-box">
         <label className="pt-field"><span>Cole aqui a mensagem do cliente</span>
@@ -715,7 +764,7 @@ function NewOrderDialog({ data, initial, onClose, onCreated }: { data: Overview;
       {charge != null && charge > 0 && <p className="pt-notice"><b>Cobrar na entrega: {brl(charge)}</b>{method ? ` · ${paymentText({ payment_method: method, change_for: parseMoney(changeFor), total_amount: totalNumber, cashback_used: cashbackToUse, delivery_fee: parseMoney(fee) })}` : ""}</p>}
       {pct > 0 && <p className="pt-small pt-muted">Com telefone e valor, o cliente ganha {pct.toLocaleString("pt-BR")}% de cashback quando a entrega for concluída.</p>}
       {error && <p className="pt-error" role="alert">{error}</p>}
-      <button className="pt-btn pt-btn-block" disabled={busy || lookingUp}>{busy ? "Criando…" : lookingUp ? "Consultando cliente…" : "Criar pedido"}</button>
+      <button className="pt-btn pt-btn-block" disabled={busy || lookingUp}>{busy ? "Criando…" : lookingUp ? "Consultando cliente…" : initial.menu_order_id ? "Aceitar e criar pedido" : "Criar pedido"}</button>
     </form>
   </dialog>;
 }
