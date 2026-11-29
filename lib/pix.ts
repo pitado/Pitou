@@ -17,6 +17,12 @@ export const latestPix = async (eid: string) => {
   return (rows[0] || null) as PixInvoice | null;
 };
 export const getPixPayment = (id: string) => mp<PixPayment>("/v1/payments/" + encodeURIComponent(id));
+export const cancelPixPayment = (id: string) => mp<PixPayment>("/v1/payments/" + encodeURIComponent(id), { method:"PUT", body:{status:"cancelled"} });
+export function matchesPix(i: PixInvoice, p: PixPayment) {
+  return p.external_reference==="pitou_pix:"+i.id && /^\d+$/.test(String(p.id)) &&
+    (!i.provider_id || i.provider_id===String(p.id)) && p.payment_method_id==="pix" && p.currency_id==="BRL" &&
+    Math.round(Number(p.transaction_amount)*100)===Math.round(Number(i.amount)*100);
+}
 export function createPixPayment(i: PixInvoice, document: string, notificationUrl: string) {
   return mp<PixPayment>("/v1/payments", { idempotencyKey: i.id, body: {
     transaction_amount: Number(i.amount), description: "Mensalidade Pitou", payment_method_id: "pix",
@@ -42,8 +48,7 @@ export async function syncPix(p: PixPayment) {
   const rows = await sql.query("SELECT * FROM billing_pix WHERE id=$1",[id]);
   if (!rows.length) return null;
   const i = rows[0] as PixInvoice;
-  if (p.payment_method_id!=="pix" || p.currency_id!=="BRL" || Math.round(Number(p.transaction_amount)*100)!==Math.round(Number(i.amount)*100) ||
-      (i.provider_id && i.provider_id!==String(p.id))) throw new Error("Pix não corresponde à cobrança registrada");
+  if (!matchesPix(i,p)) throw new Error("Pix não corresponde à cobrança registrada");
   const reversed = p.status==="refunded" || p.status==="charged_back" || Number(p.transaction_amount_refunded||0)>0;
   if (p.status==="approved" && !reversed) {
     await sql.query(`WITH credited AS (
