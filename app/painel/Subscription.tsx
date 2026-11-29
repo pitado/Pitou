@@ -211,7 +211,7 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
       {method==="pix" && pix?.status==="pending" && pix.hasPayment && <div className="pt-card pt-stack pt-pix-payment">
         <h3>Pix de {brl(pix.amount)}</h3>
         <p className="pt-muted">Escaneie o QR Code no aplicativo do banco ou copie o código. Válido até {new Date(pix.expiresAt).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}.</p>
-        <PixQr code={pix.code} original={pix.qr} />
+        <PixQr original={pix.qr} />
         {pix.code && <><input className="pt-input" readOnly value={pix.code} aria-label="Pix Copia e Cola" onFocus={e=>e.currentTarget.select()}/><button type="button" className="pt-btn pt-btn-light" onClick={async()=>{try{await navigator.clipboard.writeText(pix.code!);setNotice("Código Pix copiado.");}catch{setError("Selecione e copie o código no campo acima.");}}}><Copy size={16}/> Copiar código Pix</button></>}
         <p className="pt-small pt-muted">Aguardando confirmação automática do Mercado Pago.</p>
       </div>}

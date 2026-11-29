@@ -10,8 +10,7 @@
     "test:smoke": "node scripts/smoke-site.mjs",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "test:pix-qr": "node --experimental-strip-types scripts/test-pix-qr.mjs"
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
     "next": "^15.5.0",
@@ -19,9 +18,7 @@
     "react-dom": "^19.1.0",
     "lucide-react": "^0.468.0",
     "@neondatabase/serverless": "^1.0.0",
-    "maplibre-gl": "^6.16.0",
-    "qrcode": "1.5.4",
-    "jsqr": "1.4.0"
+    "maplibre-gl": "^6.16.0"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
@@ -29,7 +26,6 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@opennextjs/cloudflare": "^1.0.0",
-    "wrangler": "^4.0.0",
-    "@types/qrcode": "^1.5.5"
+    "wrangler": "^4.0.0"
   }
 }
