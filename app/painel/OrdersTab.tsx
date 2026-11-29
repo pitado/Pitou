@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Check, Copy, MessageCircle, Plus, ShieldCheck, X } from "lucide-react";
+import { Check, ClipboardPaste, Copy, MessageCircle, Plus, ShieldCheck, Sparkles, X } from "lucide-react";
 import LiveMap from "../components/LiveMap";
 import { customerPhone, parseMoney } from "../../lib/cashback";
+import { parseOrderText, parsedFieldCount } from "../../lib/orderText";
 import { actorLabel, api, brl, phone, statusLabel, time, toPoint, whatsappUrl } from "../components/client";
 import type { Order, Overview } from "./types";
 
@@ -15,11 +16,28 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
   const { orders, today, couriers, establishment } = data;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [pastedOrder, setPastedOrder] = useState<string | undefined>(undefined);
   const [created, setCreated] = useState<Order | null>(null);
   const activeOrders = orders.filter(active);
   const finished = orders.filter(o => !active(o));
   const selected = orders.find(o => o.id === selectedId) || activeOrders[0] || finished[0] || null;
   const activeCouriers = couriers.filter(c => c.active);
+
+  // Colar (Ctrl+V) uma mensagem de pedido em qualquer lugar da aba abre o Novo pedido já preenchido.
+  useEffect(() => {
+    if (creating) return;
+    function onPaste(ev: ClipboardEvent) {
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable=true], dialog")) return;
+      const value = ev.clipboardData?.getData("text") || "";
+      if (value.length < 8 || parsedFieldCount(parseOrderText(value)) < 2) return;
+      ev.preventDefault();
+      setPastedOrder(value);
+      setCreating(true);
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [creating]);
 
   return <>
     <div className="pt-stats">
@@ -36,6 +54,7 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
     <div className="pt-orders">
       <div className="pt-order-list">
         <button className="pt-btn pt-btn-block" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" /> Novo pedido</button>
+        <p className="pt-small pt-muted pt-paste-hint">Dica: copie o pedido no WhatsApp e aperte Ctrl+V aqui para preencher sozinho.</p>
         <p className="pt-section-label">Em andamento ({activeOrders.length})</p>
         {activeOrders.length === 0 && <div className="pt-card pt-empty">Nenhuma entrega em andamento.</div>}
         {activeOrders.map(o => <OrderItem key={o.id} order={o} current={selected?.id === o.id} onClick={() => setSelectedId(o.id)} />)}
@@ -45,8 +64,8 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
       {selected ? <OrderDetail key={selected.id} order={selected} data={data} refresh={refresh} />
         : <div className="pt-card pt-empty"><b>Nenhum pedido ainda</b><span>Crie o primeiro pedido para acompanhar a entrega em tempo real.</span></div>}
     </div>
-    {creating && <NewOrderDialog data={data} onClose={() => setCreating(false)} onCreated={async id => {
-      setCreating(false);
+    {creating && <NewOrderDialog data={data} initialText={pastedOrder} onClose={() => { setCreating(false); setPastedOrder(undefined); }} onCreated={async id => {
+      setCreating(false); setPastedOrder(undefined);
       await refresh();
       setSelectedId(id);
       setCreated({ id } as Order);
@@ -163,22 +182,47 @@ function OrderDetail({ order: o, data, refresh }: { order: Order; data: Overview
   </section>;
 }
 
-function NewOrderDialog({ data, onClose, onCreated }: { data: Overview; onClose: () => void; onCreated: (id: string) => void }) {
+type KnownCustomer = {
+  id: string; name: string | null; phone: string; cashback_balance: number;
+  last_destination: string | null; last_latitude: number | null; last_longitude: number | null;
+};
+
+function NewOrderDialog({ data, initialText, onClose, onCreated }: { data: Overview; initialText?: string; onClose: () => void; onCreated: (id: string) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [customer, setCustomer] = useState<{ id: string; name: string | null; cashback_balance: number } | null>(null);
+  const [customer, setCustomer] = useState<KnownCustomer | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
   const lookupVersion = useRef(0);
   const lastPhone = useRef<string | null>(null);
+  const [phoneValue, setPhoneValue] = useState("");
   const [name, setName] = useState("");
+  const [destination, setDestination] = useState("");
+  const [destinationPoint, setDestinationPoint] = useState<{ address: string; lat: number; lng: number } | null>(null);
+  const [notes, setNotes] = useState("");
   const [total, setTotal] = useState("");
   const [useCashback, setUseCashback] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(Boolean(initialText));
+  const [pasted, setPasted] = useState(initialText || "");
+  const [filled, setFilled] = useState<string[] | null>(null);
+  const [suggestions, setSuggestions] = useState<KnownCustomer[]>([]);
+  const [suggestFor, setSuggestFor] = useState<"phone" | "name" | null>(null);
+  const suggestVersion = useRef(0);
+  const touched = useRef({ destination: false });
   const pct = data.establishment.cashback_percent;
   const totalNumber = parseMoney(total) || 0;
   const cashbackToUse = useMemo(() => customer && useCashback ? Math.min(customer.cashback_balance, totalNumber) : 0, [customer, useCashback, totalNumber]);
 
-  useEffect(() => { ref.current?.showModal(); }, []);
+  useEffect(() => { ref.current?.showModal(); if (initialText) applyText(initialText); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function applyKnown(c: KnownCustomer, opts: { overwriteName?: boolean } = {}) {
+    if (c.name) setName(old => opts.overwriteName || !old ? c.name || "" : old);
+    if (c.last_destination && !touched.current.destination) {
+      setDestination(old => old || c.last_destination || "");
+      if (c.last_latitude != null && c.last_longitude != null)
+        setDestinationPoint({ address: c.last_destination, lat: c.last_latitude, lng: c.last_longitude });
+    }
+  }
 
   async function lookup(value: string) {
     const normalized = customerPhone(value);
@@ -188,37 +232,112 @@ function NewOrderDialog({ data, onClose, onCreated }: { data: Overview; onClose:
     setCustomer(null); setUseCashback(false); setLookingUp(Boolean(normalized));
     if (!normalized) return;
     try {
-      const r = await api<{ customer: { id: string; name: string | null; cashback_balance: number } | null }>("/api/painel/customers?phone=" + encodeURIComponent(normalized));
+      const r = await api<{ customer: KnownCustomer | null }>("/api/painel/customers?phone=" + encodeURIComponent(normalized));
       if (version !== lookupVersion.current) return;
       setCustomer(r.customer);
-      if (r.customer?.name) setName(old => old || r.customer!.name || "");
+      if (r.customer) applyKnown(r.customer);
     } catch {
       if (version === lookupVersion.current) { setCustomer(null); lastPhone.current = null; }
     } finally { if (version === lookupVersion.current) setLookingUp(false); }
+  }
+
+  function suggest(value: string, field: "phone" | "name") {
+    const version = ++suggestVersion.current;
+    const q = value.trim();
+    if (q.length < 2 || (field === "phone" && q.replace(/\D/g, "").length < 3) || customerPhone(q)) { setSuggestions([]); return; }
+    setTimeout(async () => {
+      if (version !== suggestVersion.current) return;
+      try {
+        const r = await api<{ customers: KnownCustomer[] }>("/api/painel/customers?suggest=" + encodeURIComponent(q));
+        if (version === suggestVersion.current) { setSuggestions(r.customers); setSuggestFor(field); }
+      } catch { /* sugestões são opcionais */ }
+    }, 220);
+  }
+
+  function pick(c: KnownCustomer) {
+    suggestVersion.current++;
+    setSuggestions([]);
+    setPhoneValue(phone(c.phone));
+    applyKnown(c, { overwriteName: true });
+    lookup(c.phone);
+  }
+
+  function applyText(value: string) {
+    const p = parseOrderText(value, { ownNames: [data.establishment.name, data.user.name] });
+    const got: string[] = [];
+    if (p.phone) { setPhoneValue(phone(p.phone)); lookup(p.phone); got.push("telefone"); }
+    if (p.name) { setName(p.name); got.push("nome"); }
+    if (p.destination) { setDestination(p.destination); setDestinationPoint(null); touched.current.destination = true; got.push("endereço"); }
+    if (p.total != null) { setTotal(p.total.toFixed(2).replace(".", ",")); got.push("valor"); }
+    if (p.notes) { setNotes(p.notes); got.push(p.items.length ? "itens e observações" : "observações"); }
+    setFilled(got);
+  }
+
+  async function pasteFromClipboard() {
+    try {
+      const value = await navigator.clipboard.readText();
+      if (value.trim()) { setPasted(value); setPasteOpen(true); applyText(value); return; }
+    } catch { /* navegador sem permissão: a pessoa cola no campo */ }
+    setPasteOpen(true);
   }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true); setError("");
     const form = Object.fromEntries(new FormData(e.currentTarget));
+    const point = destinationPoint && destinationPoint.address === destination.trim() ? destinationPoint : null;
     try {
-      const r = await api<{ order: { id: string } }>("/api/painel/orders", { body: { ...form, cashback_used: cashbackToUse, cashback_customer_id: cashbackToUse > 0 ? customer?.id : undefined } });
+      const r = await api<{ order: { id: string } }>("/api/painel/orders", { body: {
+        ...form, cashback_used: cashbackToUse, cashback_customer_id: cashbackToUse > 0 ? customer?.id : undefined,
+        destination_latitude: point?.lat, destination_longitude: point?.lng,
+      } });
       onCreated(r.order.id);
     } catch (err) { setError((err as Error).message); setBusy(false); }
   }
 
+  const suggestionList = (field: "phone" | "name") => suggestFor === field && suggestions.length > 0 && <ul className="pt-suggest" role="listbox" aria-label="Clientes já atendidos">
+    {suggestions.map(c => <li key={c.id}><button type="button" role="option" aria-selected="false" onMouseDown={ev => ev.preventDefault()} onClick={() => pick(c)}>
+      <b>{c.name || phone(c.phone)}</b>
+      <span>{phone(c.phone)}{c.last_destination ? " · " + c.last_destination : ""}</span>
+    </button></li>)}
+  </ul>;
+
   return <dialog ref={ref} className="pt-dialog" onClose={onClose}>
     <form onSubmit={submit}>
       <div className="pt-between"><h2>Novo pedido</h2><button type="button" className="pt-icon-btn" aria-label="Fechar" onClick={onClose}><X size={18} /></button></div>
-      <label className="pt-field"><span>Telefone do cliente (WhatsApp)</span>
-        <input name="customer_phone" inputMode="tel" autoComplete="off" placeholder="(44) 99999-0000" onBlur={ev => lookup(ev.target.value)} onChange={ev => lookup(ev.target.value)} />
+      <div className="pt-paste">
+        <div className="pt-between">
+          <span className="pt-paste-title"><ClipboardPaste size={17} aria-hidden="true" /> Pedido do WhatsApp</span>
+          <button type="button" className="pt-btn pt-btn-light pt-btn-sm" onClick={pasteFromClipboard}>Colar mensagem</button>
+        </div>
+        {!pasteOpen && <p className="pt-small pt-muted">Copie a conversa do cliente no WhatsApp e cole aqui. O Pitou preenche nome, telefone, endereço, valor e itens.</p>}
+        {pasteOpen && <textarea className="pt-input" aria-label="Mensagem do cliente" rows={4} autoFocus={!initialText} value={pasted}
+          placeholder="Cole aqui a mensagem do cliente…"
+          onChange={ev => { setPasted(ev.target.value); applyText(ev.target.value); }} />}
+        {filled && (filled.length
+          ? <p className="pt-small pt-paste-ok"><Sparkles size={14} aria-hidden="true" /> Preenchido: {filled.join(", ")}. Confira antes de criar.</p>
+          : <p className="pt-small pt-muted">Não encontrei dados de pedido nessa mensagem. Preencha os campos abaixo.</p>)}
+      </div>
+      <label className="pt-field pt-suggest-wrap"><span>Telefone do cliente (WhatsApp)</span>
+        <input name="customer_phone" inputMode="tel" autoComplete="off" placeholder="(44) 99999-0000" value={phoneValue}
+          onBlur={ev => { lookup(ev.target.value); setTimeout(() => setSuggestions([]), 150); }}
+          onChange={ev => { setPhoneValue(ev.target.value); lookup(ev.target.value); suggest(ev.target.value, "phone"); }} />
+        {suggestionList("phone")}
       </label>
+      {customer && <p className="pt-small pt-muted">Cliente conhecido{customer.last_destination ? ". Endereço do último pedido preenchido." : "."}</p>}
       {customer && customer.cashback_balance > 0 && <label className="pt-check pt-notice">
         <input type="checkbox" checked={useCashback} onChange={ev => setUseCashback(ev.target.checked)} />
         <span>Cliente tem {brl(customer.cashback_balance)} de cashback. Usar neste pedido{cashbackToUse > 0 ? ` (${brl(cashbackToUse)})` : ""}?</span>
       </label>}
-      <label className="pt-field"><span>Nome do cliente</span><input name="customer_name" required minLength={2} maxLength={90} value={name} onChange={ev => setName(ev.target.value)} /></label>
-      <label className="pt-field"><span>Endereço de entrega</span><input name="destination" required minLength={5} maxLength={240} placeholder="Rua, número, bairro, cidade" /></label>
+      <label className="pt-field pt-suggest-wrap"><span>Nome do cliente</span>
+        <input name="customer_name" required minLength={2} maxLength={90} autoComplete="off" value={name}
+          onBlur={() => setTimeout(() => setSuggestions([]), 150)}
+          onChange={ev => { setName(ev.target.value); if (!customer) suggest(ev.target.value, "name"); }} />
+        {suggestionList("name")}
+      </label>
+      <label className="pt-field"><span>Endereço de entrega</span>
+        <input name="destination" required minLength={5} maxLength={240} placeholder="Rua, número, bairro, cidade" value={destination}
+          onChange={ev => { setDestination(ev.target.value); touched.current.destination = true; }} /></label>
       <div className="pt-form-grid">
         <label className="pt-field"><span>Valor do pedido (R$)</span><input name="total_amount" inputMode="decimal" placeholder="0,00" value={total} onChange={ev => setTotal(ev.target.value)} /></label>
         <label className="pt-field"><span>Entregador</span>
@@ -228,7 +347,7 @@ function NewOrderDialog({ data, onClose, onCreated }: { data: Overview; onClose:
           </select>
         </label>
       </div>
-      <label className="pt-field"><span>Observações</span><textarea name="notes" maxLength={300} placeholder="Troco, ponto de referência, interfone…" /></label>
+      <label className="pt-field"><span>Observações</span><textarea name="notes" maxLength={300} placeholder="Itens, troco, ponto de referência, interfone…" value={notes} onChange={ev => setNotes(ev.target.value)} /></label>
       {pct > 0 && <p className="pt-small pt-muted">Com telefone e valor, o cliente ganha {pct.toLocaleString("pt-BR")}% de cashback quando a entrega for concluída.</p>}
       {error && <p className="pt-error" role="alert">{error}</p>}
       <button className="pt-btn pt-btn-block" disabled={busy || lookingUp}>{busy ? "Criando…" : lookingUp ? "Consultando cliente…" : "Criar pedido"}</button>
