@@ -21,6 +21,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Verificar regras de telefone e valores do cashback
         run: node --experimental-strip-types scripts/test-cashback.mjs
+      - name: Leitura de pedidos do WhatsApp
+        run: npm run test:pedidos-whatsapp
       - name: Verificar TypeScript
         run: npm run typecheck
       - name: Compilar Next.js

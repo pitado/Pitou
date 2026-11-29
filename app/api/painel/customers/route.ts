@@ -6,7 +6,12 @@ import { can } from "../../../../lib/roles";
 
 export const runtime = "nodejs";
 
-// Clientes e saldo de cashback. ?phone= devolve um cliente exato (usado ao criar pedido); ?q= busca por nome ou telefone.
+// Clientes e saldo de cashback. ?phone= devolve um cliente exato (usado ao criar pedido); ?suggest= dá sugestões
+// rápidas para o formulário de pedido; ?q= busca por nome ou telefone na aba Clientes.
+const LAST_ORDER = `LEFT JOIN LATERAL (
+    SELECT destination,destination_latitude::float8 AS lat,destination_longitude::float8 AS lng,created_at FROM orders
+    WHERE customer_id=c.id AND establishment_id=c.establishment_id AND demo_session_id IS NULL AND status<>'cancelled'
+    ORDER BY created_at DESC LIMIT 1) lo ON true`;
 export async function GET(req: Request) {
   return withAccount(req, async ({ establishment, user }) => {
     const url = new URL(req.url);
@@ -17,10 +22,22 @@ export async function GET(req: Request) {
       const rows = await sql.query(
         `SELECT c.id,c.name,c.phone,c.cashback_balance::float8 AS cashback_balance,
            (SELECT count(*)::int FROM orders o WHERE o.customer_id=c.id AND o.status='delivered') AS orders,
-           (SELECT o.destination FROM orders o WHERE o.customer_id=c.id ORDER BY o.created_at DESC LIMIT 1) AS last_destination,
-           (SELECT o.created_at FROM orders o WHERE o.customer_id=c.id ORDER BY o.created_at DESC LIMIT 1) AS last_order_at
-         FROM customers c WHERE c.establishment_id=$1 AND c.phone=$2`, [establishment.id, phone]);
+           lo.destination AS last_destination,lo.lat AS last_latitude,lo.lng AS last_longitude,lo.created_at AS last_order_at
+         FROM customers c ${LAST_ORDER} WHERE c.establishment_id=$1 AND c.phone=$2`, [establishment.id, phone]);
       return ok({ customer: rows[0] || null });
+    }
+    if (url.searchParams.has("suggest")) {
+      const q = text(url.searchParams.get("suggest"), 60);
+      const digits = q.replace(/\D/g, "");
+      if (q.length < 2) return ok({ customers: [] });
+      const rows = await sql.query(
+        `SELECT c.id,c.name,c.phone,c.cashback_balance::float8 AS cashback_balance,
+           lo.destination AS last_destination,lo.lat AS last_latitude,lo.lng AS last_longitude
+         FROM customers c ${LAST_ORDER}
+         WHERE c.establishment_id=$1 AND (c.name ILIKE $2 OR c.name ILIKE $3 OR (length($4)>=3 AND c.phone LIKE '%'||$4||'%'))
+         ORDER BY c.updated_at DESC LIMIT 6`,
+        [establishment.id, q.replace(/[%_\\]/g, "") + "%", "% " + q.replace(/[%_\\]/g, "") + "%", digits]);
+      return ok({ customers: rows });
     }
     if (!can(user.role, "manage")) return fail("Seu acesso não permite ver a lista de clientes.", 403, { code: "forbidden" });
     const q = text(url.searchParams.get("q"), 60);

@@ -10,7 +10,8 @@
     "test:smoke": "node scripts/smoke-site.mjs",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "test:pedidos-whatsapp": "node --experimental-strip-types scripts/test-order-text.mjs"
   },
   "dependencies": {
     "next": "^15.5.0",
