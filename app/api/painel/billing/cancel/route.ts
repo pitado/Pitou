@@ -13,6 +13,7 @@ export async function POST(req: Request) {
     const switching=body.switch_to_pix===true;
     const rows = await db().query("SELECT mp_preapproval_id,subscription_status,paid_until,billing_method FROM establishments WHERE id=$1", [establishment.id]);
     const id = rows[0]?.mp_preapproval_id;
+    if (rows[0]?.billing_method==="pix") return fail("Use a opção de cancelar Pix para esta cobrança.",409);
     if (!id || rows[0].subscription_status === "cancelled") return fail("Não há assinatura ativa para cancelar.", 409);
     try {
       if(switching){

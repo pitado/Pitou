@@ -32,6 +32,7 @@ export async function changeStatus(orderId: string, next: Status, actor: Actor, 
     changed = await sql.query(
       `WITH o AS (
          UPDATE orders SET status='delivered',delivered_at=now(),updated_at=now(),
+           courier_fee=coalesce(orders.courier_fee,(SELECT c.fee_per_delivery FROM couriers c WHERE c.id=orders.courier_id)),
            cashback_earned=CASE WHEN orders.customer_id IS NOT NULL AND orders.total_amount IS NOT NULL AND coalesce(orders.cashback_percent_at_order,e.cashback_percent)>0
              AND orders.total_amount>=coalesce(orders.cashback_min_at_order,e.cashback_min_order)
              THEN round(greatest(orders.total_amount-orders.cashback_used,0)*coalesce(orders.cashback_percent_at_order,e.cashback_percent)/100,2) ELSE 0 END
@@ -91,3 +92,18 @@ export async function geocode(address: string, near?: { lat: number; lng: number
     return { lat: c[1], lng: c[0] };
   } catch { return null; }
 }
+
+export const paymentMethods = ["pix", "dinheiro", "cartao", "pago"] as const;
+/** Lê forma de pagamento, troco e taxa de entrega do corpo da requisição. */
+export function paymentFields(body: Record<string, unknown>, parseMoney: (v: unknown) => number | null):
+  { ok: true; method: string | null; changeFor: number | null; deliveryFee: number | null } | { ok: false; error: string } {
+  const raw = body.payment_method == null ? "" : String(body.payment_method);
+  if (raw && !(paymentMethods as readonly string[]).includes(raw)) return { ok: false, error: "Forma de pagamento inválida" };
+  const blank = (v: unknown) => v == null || v === "";
+  const fee = blank(body.delivery_fee) ? null : parseMoney(body.delivery_fee);
+  if (!blank(body.delivery_fee) && (fee === null || fee > 1000)) return { ok: false, error: "Taxa de entrega inválida" };
+  const change = raw !== "dinheiro" || blank(body.change_for) ? null : parseMoney(body.change_for);
+  if (raw === "dinheiro" && !blank(body.change_for) && (change === null || change > 100000)) return { ok: false, error: "Valor do troco inválido" };
+  return { ok: true, method: raw || null, changeFor: change || null, deliveryFee: fee };
+}
+export const vehicles = ["moto", "bike", "carro", "ape"];

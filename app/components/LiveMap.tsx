@@ -35,7 +35,7 @@ function markerElement(kind: "courier" | "destination" | "store", label: string)
 
 // Pinta o mapa base (OpenFreeMap Positron) com as cores do Pitou: fundo escuro, ruas
 // discretas, verde só nos parques. Funciona pelo tipo de camada, então não depende dos nomes exatos.
-function paintPitou(map: LibreMap) {
+export function paintPitou(map: LibreMap) {
   const set = (id: string, prop: string, value: unknown) => { try { map.setPaintProperty(id, prop as never, value as never); } catch { /* camada sem essa propriedade */ } };
   for (const layer of map.getStyle().layers || []) {
     const id = layer.id, name = (id + " " + ("source-layer" in layer ? layer["source-layer"] || "" : "")).toLowerCase();

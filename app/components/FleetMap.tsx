@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { Map as LibreMap, Marker } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { loadMaplibre } from "./maplibre";
+import { paintPitou } from "./LiveMap";
+
+type Point = { lat: number; lng: number };
+export type FleetCourier = { id: string; name: string; point: Point; state: "route" | "free" | "stale"; detail?: string };
+export type FleetStop = { id: string; label: string; point: Point; late?: boolean };
+type Props = { couriers: FleetCourier[]; stops?: FleetStop[]; store?: Point | null; height?: number; emptyText?: string; onSelect?: (id: string) => void };
+
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || "").join("");
+
+/** Mapa da operação: todos os entregadores com posição recente, os destinos em andamento e a loja. */
+export default function FleetMap({ couriers, stops = [], store, height, emptyText, onSelect }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<LibreMap | null>(null);
+  const markers = useRef(new Map<string, Marker>());
+  const fitted = useRef("");
+  const [ready, setReady] = useState(false);
+  const hasPoint = couriers.length > 0 || stops.length > 0 || Boolean(store);
+  const first = useRef<Point | null>(null);
+  first.current = couriers[0]?.point || stops[0]?.point || store || null;
+  const select = useRef(onSelect);
+  select.current = onSelect;
+
+  useEffect(() => {
+    if (!hasPoint || map.current || !box.current) return;
+    let cancelled = false;
+    (async () => {
+      const lib = await loadMaplibre();
+      if (cancelled || !box.current || !first.current) return;
+      const instance = new lib.Map({
+        container: box.current, style: "https://tiles.openfreemap.org/styles/positron",
+        center: [first.current.lng, first.current.lat], zoom: 13, attributionControl: false,
+      });
+      instance.addControl(new lib.AttributionControl({ compact: true }), "bottom-left");
+      instance.addControl(new lib.NavigationControl({ showCompass: false }), "bottom-right");
+      instance.on("load", () => paintPitou(instance));
+      map.current = instance;
+      setReady(true);
+    })();
+    return () => { cancelled = true; };
+  }, [hasPoint]);
+
+  useEffect(() => () => { map.current?.remove(); map.current = null; }, []);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !ready) return;
+    let cancelled = false;
+    (async () => {
+      const lib = await loadMaplibre();
+      if (cancelled) return;
+      const wanted = new Map<string, { point: Point; make: () => HTMLElement; update: (el: HTMLElement) => void }>();
+      if (store) wanted.set("store", {
+        point: store,
+        make: () => { const el = document.createElement("div"); el.className = "pt-marker pt-marker-store"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "Estabelecimento");
+          el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg>'; return el; },
+        update: () => {},
+      });
+      for (const s of stops) wanted.set("s:" + s.id, {
+        point: s.point,
+        make: () => { const el = document.createElement("div"); el.innerHTML = "<i></i>"; return el; },
+        update: el => { el.className = "pt-marker pt-marker-destination pt-fleet-stop" + (s.late ? " late" : ""); el.title = s.label; el.setAttribute("aria-label", "Destino: " + s.label); },
+      });
+      for (const c of couriers) wanted.set("c:" + c.id, {
+        point: c.point,
+        make: () => { const el = document.createElement("button"); el.type = "button"; el.addEventListener("click", () => select.current?.(c.id)); return el; },
+        update: el => { el.className = "pt-fleet-courier " + c.state; el.innerHTML = `<b>${initials(c.name)}</b><span>${c.name.replace(/[<>&]/g, "")}</span>`; el.title = c.detail ? `${c.name}: ${c.detail}` : c.name; el.setAttribute("aria-label", el.title); },
+      });
+      for (const [key, m] of markers.current) if (!wanted.has(key)) { m.remove(); markers.current.delete(key); }
+      for (const [key, w] of wanted) {
+        let m = markers.current.get(key);
+        if (!m) { m = new lib.Marker({ element: w.make(), anchor: "center" }).setLngLat([w.point.lng, w.point.lat]).addTo(instance); markers.current.set(key, m); }
+        else m.setLngLat([w.point.lng, w.point.lat]);
+        w.update(m.getElement());
+      }
+      const key = [...wanted.keys()].sort().join("|");
+      if (wanted.size && key !== fitted.current) {
+        fitted.current = key;
+        const pts = [...wanted.values()].map(w => w.point);
+        if (pts.length === 1) instance.easeTo({ center: [pts[0].lng, pts[0].lat], zoom: 14 });
+        else {
+          const bounds = new lib.LngLatBounds();
+          pts.forEach(p => bounds.extend([p.lng, p.lat]));
+          instance.fitBounds(bounds, { padding: 70, maxZoom: 15, duration: 600 });
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [ready, couriers, stops, store]);
+
+  return <div className="pt-map" style={height ? { height } : undefined}>
+    <div ref={box} className="pt-map-canvas" />
+    {!hasPoint && <div className="pt-map-empty">{emptyText || "Nenhuma posição para mostrar ainda."}</div>}
+  </div>;
+}

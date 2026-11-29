@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 // Clientes e saldo de cashback. ?phone= devolve um cliente exato (usado ao criar pedido); ?suggest= dá sugestões
 // rápidas para o formulário de pedido; ?q= busca por nome ou telefone na aba Clientes.
 const LAST_ORDER = `LEFT JOIN LATERAL (
-    SELECT destination,destination_latitude::float8 AS lat,destination_longitude::float8 AS lng FROM orders
+    SELECT destination,destination_latitude::float8 AS lat,destination_longitude::float8 AS lng,created_at FROM orders
     WHERE customer_id=c.id AND establishment_id=c.establishment_id AND demo_session_id IS NULL AND status<>'cancelled'
     ORDER BY created_at DESC LIMIT 1) lo ON true`;
 export async function GET(req: Request) {
@@ -21,7 +21,8 @@ export async function GET(req: Request) {
       if (!phone) return ok({ customer: null });
       const rows = await sql.query(
         `SELECT c.id,c.name,c.phone,c.cashback_balance::float8 AS cashback_balance,
-           lo.destination AS last_destination,lo.lat AS last_latitude,lo.lng AS last_longitude
+           (SELECT count(*)::int FROM orders o WHERE o.customer_id=c.id AND o.status='delivered') AS orders,
+           lo.destination AS last_destination,lo.lat AS last_latitude,lo.lng AS last_longitude,lo.created_at AS last_order_at
          FROM customers c ${LAST_ORDER} WHERE c.establishment_id=$1 AND c.phone=$2`, [establishment.id, phone]);
       return ok({ customer: rows[0] || null });
     }

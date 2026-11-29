@@ -8,6 +8,10 @@ export type ParsedOrder = {
   total: number | null;
   notes: string | null;
   items: string[];
+  /** Forma de pagamento, quando a mensagem diz (pix, dinheiro, cartão ou já pago). */
+  paymentMethod: "pix" | "dinheiro" | "cartao" | "pago" | null;
+  changeFor: number | null;
+  deliveryFee: number | null;
 };
 
 // Cabeçalhos que o WhatsApp coloca ao copiar ou exportar mensagens:
@@ -66,7 +70,9 @@ function titleName(s: string) {
  */
 export function parseOrderText(input: string, options: { ownNames?: string[] } = {}): ParsedOrder {
   const own = (options.ownNames || []).map(n => clean(n).toLowerCase()).filter(Boolean);
-  const out: ParsedOrder = { name: null, phone: null, destination: null, total: null, notes: null, items: [] };
+  const out: ParsedOrder = { name: null, phone: null, destination: null, total: null, notes: null, items: [], paymentMethod: null, changeFor: null, deliveryFee: null };
+  const kept: string[] = [];
+  let subtotal: number | null = null;
   const notes: string[] = [];
   let district: string | null = null;
   const complement: string[] = [];
@@ -89,6 +95,10 @@ export function parseOrderText(input: string, options: { ownNames?: string[] } =
     }
     line = clean(line);
     if (!line || /^<?(?:m[ií]dia oculta|media omitted|imagem ocultada|mensagem apagada)>?$/i.test(line)) continue;
+    kept.push(line);
+    // Taxa de entrega e subtotal vêm antes dos rótulos: "Taxa de entrega: R$ 5,00", "Subtotal: R$ 40,00".
+    if (/\b(?:taxa(?: de entrega)?|frete)\b/i.test(line) && !/\btotal\b/i.test(line) && /\d/.test(line)) { out.deliveryFee = money(line.replace(/^.*?\b(?:taxa(?: de entrega)?|frete)\b/i, "")); continue; }
+    if (/^subtotal\b/i.test(line)) { subtotal = money(line.replace(/^subtotal\b/i, "")); continue; }
 
     const labeled = line.match(/^([\p{L} .]{2,30}?)\s*[:=\-–]\s*(.+)$/u);
     if (labeled) {
@@ -148,6 +158,17 @@ export function parseOrderText(input: string, options: { ownNames?: string[] } =
     if (values.length === 1) out.total = values[0];
     else if (!values.length && itemValues.length) out.total = Math.round(itemValues.reduce((a, b) => a + b, 0) * 100) / 100;
   }
+  // Pagamento: "troco pra 100", "vou pagar no pix", "Pagamento: Cartão na entrega", "já está pago".
+  const all = kept.join("\n");
+  const troco = all.match(/troco\s*(?:p\/|para|pra|de)?\s*(?:R\$\s*)?(\d+(?:[.,]\d{1,2})?)/i);
+  if (troco) { out.changeFor = parseMoney(troco[1].replace(".", ",")); out.paymentMethod = "dinheiro"; }
+  else if (/\bpix\b/i.test(all)) out.paymentMethod = "pix";
+  else if (/\b(?:cart[aã]o|cr[eé]dito|d[eé]bito|maquininha)\b/i.test(all)) out.paymentMethod = "cartao";
+  else if (/\bdinheiro\b/i.test(all)) out.paymentMethod = "dinheiro";
+  else if (/\bj[aá] (?:est[aá] )?pago\b/i.test(all)) out.paymentMethod = "pago";
+  // No Pitou o valor do pedido é só dos produtos: o "Total" costuma já incluir a taxa.
+  if (subtotal != null) out.total = subtotal;
+  else if (out.total != null && out.deliveryFee && out.total > out.deliveryFee) out.total = Math.round((out.total - out.deliveryFee) * 100) / 100;
   out.name ??= senderName;
   if (!out.phone) out.phone = findPhone(lines.join("\n").replace(/R\$\s*[\d.,]+/g, ""));
 

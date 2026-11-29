@@ -62,10 +62,25 @@ assert.equal(p.total, 25);
 assert.match(p.notes, /casa dos fundos/);
 assert.match(p.notes, /Cartão na entrega/);
 
+assert.equal(p.paymentMethod, "cartao");
+
+// 4b. Taxa de entrega separada do valor dos produtos, pix.
+p = parseOrderText(`Nome: Bia
+Endereço: Rua Santos Dumont, 900
+2x X-Burger R$ 50,00
+Taxa de entrega: R$ 6,00
+Total: R$ 56,00
+Pagamento: Pix`);
+assert.equal(p.total, 50);
+assert.equal(p.deliveryFee, 6);
+assert.equal(p.paymentMethod, "pix");
+
 // 5. "total ... troco" na mesma frase.
 p = parseOrderText("total 59 então, troco pra 100");
 assert.equal(p.total, 59);
 assert.match(p.notes, /troco pra 100/);
+assert.equal(p.changeFor, 100);
+assert.equal(p.paymentMethod, "dinheiro");
 
 // 6. Texto sem nada útil não inventa dados.
 p = parseOrderText("ok, obrigado!");
