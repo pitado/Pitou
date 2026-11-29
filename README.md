@@ -108,6 +108,17 @@ E2E_BASE_URL=http://localhost:3000 node scripts/e2e-painel.mjs
 
 O teste da assinatura (`scripts/e2e-assinatura.mjs`) roda contra um Mercado Pago falso local (`MERCADOPAGO_API_URL`) e um Postgres local; veja as variáveis no topo do arquivo.
 
+O teste da importação de cardápio (`scripts/e2e-importar-cardapio.mjs`) cobre planilha, texto colado e gravação revisada; a parte de foto/PDF roda quando o servidor tem `ANTHROPIC_API_KEY` (pode ser uma chave falsa com `ANTHROPIC_BASE_URL` apontando para um servidor de teste).
+
+## Importar cardápio
+
+Na aba Cardápio digital, **Importar cardápio** traz o cardápio que o restaurante já tem em outro app ou no papel. Nada é salvo antes de o dono conferir e corrigir os itens.
+
+- **Planilha ou texto**: CSV, células copiadas do Excel/Google Planilhas (cabeçalho com nome e preço) ou texto colado, um produto por linha. Lido no servidor sem custo.
+- **Foto, print ou PDF**: até 6 arquivos, lidos pelo Claude. Precisa do segredo `ANTHROPIC_API_KEY` no Worker (`npx wrangler secret put ANTHROPIC_API_KEY`). Sem ele, a opção aparece desligada. `PITOU_MENU_AI_MODEL` troca o modelo (padrão `claude-opus-5-5`).
+- Não buscamos o cardápio direto do link do iFood ou de outros apps: os termos desses apps proíbem coleta automática e as páginas mudam sem aviso. Prints da tela da própria loja funcionam como alternativa.
+- Produto com o mesmo nome e categoria já cadastrado é atualizado (ou pulado, se o dono desmarcar). O limite de 300 produtos vale para a importação inteira: ou entra tudo, ou nada.
+
 Para desenvolver sem acesso ao Neon, `NEON_LOCAL_ENDPOINT` aponta o driver para um servidor local compatível com o protocolo HTTP do Neon.
 
 ## Antes da produção

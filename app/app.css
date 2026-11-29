@@ -351,6 +351,14 @@
 /* Produtos no painel: foto, texto e botões à direita, em cartões com respiro. */
 .pt-product-admin { flex-direction: row; padding: 14px 16px; border: 1px solid var(--line); border-radius: 22px; }
 .pt-product-admin[data-off] .pt-product-info { opacity: .55; }
+/* Importar cardápio */
+.pt-import { background: var(--surface-2); border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
+.pt-import .pt-icon-btn { background: transparent; color: inherit; border: 1px solid var(--line); }
+.pt-import-table td { padding: 8px 10px; vertical-align: middle; }
+.pt-import-table .pt-input { min-height: 40px; padding: 8px 10px; min-width: 110px; }
+.pt-import-table td[data-label="Nome"] .pt-input, .pt-import-table td[data-label="Descrição"] .pt-input { min-width: 200px; }
+.pt-import-table tr[data-off] td:not(:first-child) { opacity: .45; }
+.pt-import-table .pt-input[aria-invalid] { border-color: var(--danger, #ef4444); }
 .pt-product-actions { display: flex; gap: 6px; flex: none; }
 @media (max-width: 720px) {
   .pt-menu-look { grid-template-columns: 1fr; }
@@ -700,3 +708,14 @@ button.pt-fleet-courier.stale { background: #6B7387; color: #0B0E15; }
 }
 
 .pt-order-item[aria-current="true"] .pt-elapsed:not(.late):not(.warn) { background: var(--lime-ink); color: var(--lime); }
+
+/* Importar cardápio no celular: marcar e remover na mesma linha do cartão */
+.pt-import > .pt-between { flex-wrap: nowrap; align-items: flex-start; }
+@media (max-width: 720px) {
+  .pt-import { padding: 12px; }
+  .pt-import-table tr { position: relative; }
+  .pt-import-table td[data-label="Importar"] { grid-column: 1 / -1; display: flex !important; align-items: center; gap: 10px; min-height: 42px; padding-right: 52px !important; }
+  .pt-import-table td[data-label=""] { position: absolute; top: 16px; right: 16px; }
+  .pt-import-table td[data-label=""]::before { content: none; }
+  .pt-import-table .pt-input, .pt-import-table td[data-label="Nome"] .pt-input, .pt-import-table td[data-label="Descrição"] .pt-input { min-width: 0; width: 100%; }
+}

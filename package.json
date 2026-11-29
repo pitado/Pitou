@@ -18,7 +18,8 @@
     "react-dom": "^19.1.0",
     "lucide-react": "^0.468.0",
     "@neondatabase/serverless": "^1.0.0",
-    "maplibre-gl": "^6.16.0"
+    "maplibre-gl": "^6.16.0",
+    "@anthropic-ai/sdk": "^1.14.0"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
