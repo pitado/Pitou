@@ -7,10 +7,12 @@ import type { Access } from "./types";
 
 type Pix = { id:string;status:string;amount:number;expiresAt:string;coveredUntil:string|null;extraCouriers:number;menuEnabled:boolean;payerEmail:string;hasPayment:boolean;code:string|null;qr:string|null };
 type Billing = {
+  canManage?: boolean;
   billingMethod:"pix"|"card"|null;
   pix:Pix|null;
   access: Access;
   user: { name: string; email: string };
+  establishment?: { name: string; document: string | null };
   subscription: { status: string | null; amount: number | null; payerEmail: string | null; paidUntil: string | null; exists: boolean };
   plan: { extraCouriers: number; menuEnabled: boolean; monthly: number; basePrice: number; includedCouriers: number; extraCourierPrice: number; menuPrice: number };
   trialDays: number;
@@ -38,6 +40,7 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
   const load = useCallback(async () => {
     const b = await api<Billing>("/api/painel/billing");
     setData(b);
+    if (b.canManage === false) return b;
     if (b.billingMethod==="pix") setMethod("pix");
     setPix(old=>old?.id===b.pix?.id && old?.status===b.pix?.status && old?.code ? old : b.pix);
     const open=b.pix && ["creating","pending"].includes(b.pix.status)?b.pix:null;
@@ -58,7 +61,7 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
         for (let i = 0; i < 6 && !stop; i++) {
           await api("/api/painel/billing/sync", { body: {} }).catch(() => {});
           const b = await load();
-          if (b.subscription.status === "authorized") { setNotice("Pagamento confirmado. Bem-vindo ao Pitou!"); onChange?.(); return; }
+          if (b.subscription?.status === "authorized") { setNotice("Pagamento confirmado. Bem-vindo ao Pitou!"); onChange?.(); return; }
           await new Promise(r => setTimeout(r, 4000));
         }
         if (!stop) setNotice("O Mercado Pago ainda não confirmou. Isso pode levar alguns minutos; use “Já paguei, verificar”.");
@@ -121,6 +124,11 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
 
   if (!data) return <div className="pt-card">{error ? <p className="pt-error" role="alert">{error}</p> : <p className="pt-muted">Carregando assinatura…</p>}</div>;
 
+  if (data.canManage === false) return blocked ? <div className="pt-card pt-stack">
+    <h2><CreditCard size={20} aria-hidden="true" style={{ verticalAlign: "-3px" }} /> Painel pausado</h2>
+    <p>A assinatura do Pitou deste estabelecimento não está ativa. Peça ao dono da conta para renovar em <b>Conta e plano</b>.</p>
+  </div> : null;
+
   const { access, subscription: sub, plan } = data;
   const active = sub.status === "authorized";
   const total = Math.round((plan.basePrice + extra * plan.extraCourierPrice + (menu ? plan.menuPrice : 0)) * 100) / 100;
@@ -165,7 +173,7 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
         <input name="payer_email" type="email" required maxLength={160} key={pixOpen?pix?.id:"email"} defaultValue={(pixOpen?pix?.payerEmail:null)||sub.payerEmail||data.user.email} readOnly={pixOpen} autoComplete="email" />
         {method==="card" && <small className="pt-muted" style={{ fontWeight: 450 }}>Use o mesmo e-mail com que você entra no Mercado Pago.</small>}
       </label>
-      {method==="pix" && !(pix?.status==="pending" && pix.hasPayment) && <label className="pt-field"><span>CPF ou CNPJ do pagador</span><input name="document" inputMode="numeric" autoComplete="off" required maxLength={18} placeholder="CPF ou CNPJ" /><small className="pt-muted">Enviado ao Mercado Pago para gerar a cobrança; não armazenado pelo Pitou.</small></label>}
+      {method==="pix" && !(pix?.status==="pending" && pix.hasPayment) && <label className="pt-field"><span>CPF ou CNPJ do pagador</span><input name="document" inputMode="numeric" autoComplete="off" required maxLength={18} placeholder="CPF ou CNPJ" defaultValue={data.establishment?.document || ""} /><small className="pt-muted">Enviado ao Mercado Pago para gerar a cobrança. Para não digitar sempre, salve em Dados para cobrança.</small></label>}
       {method==="pix" && pix?.status==="pending" && pix.hasPayment && <div className="pt-card pt-stack pt-pix-payment">
         <h3>Pix de {brl(pix.amount)}</h3>
         <p className="pt-muted">Escaneie o QR Code no aplicativo do banco ou copie o código. Válido até {new Date(pix.expiresAt).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}.</p>

@@ -1,13 +1,14 @@
 import { db } from "../../../../lib/db";
 import { customerPhone } from "../../../../lib/cashback";
-import { ok, text } from "../../../../lib/http";
+import { fail, ok, text } from "../../../../lib/http";
 import { withAccount } from "../../../../lib/panel";
+import { can } from "../../../../lib/roles";
 
 export const runtime = "nodejs";
 
 // Clientes e saldo de cashback. ?phone= devolve um cliente exato (usado ao criar pedido); ?q= busca por nome ou telefone.
 export async function GET(req: Request) {
-  return withAccount(req, async ({ establishment }) => {
+  return withAccount(req, async ({ establishment, user }) => {
     const url = new URL(req.url);
     const sql = db();
     const phone = customerPhone(url.searchParams.get("phone"));
@@ -17,6 +18,7 @@ export async function GET(req: Request) {
         "SELECT id,name,phone,cashback_balance::float8 AS cashback_balance FROM customers WHERE establishment_id=$1 AND phone=$2", [establishment.id, phone]);
       return ok({ customer: rows[0] || null });
     }
+    if (!can(user.role, "manage")) return fail("Seu acesso não permite ver a lista de clientes.", 403, { code: "forbidden" });
     const q = text(url.searchParams.get("q"), 60);
     const like = "%" + q.replace(/[%_\\]/g, "") + "%";
     const num = customerPhone(q) || q.replace(/\D/g, "");

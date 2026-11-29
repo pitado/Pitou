@@ -20,5 +20,5 @@ export async function POST(req: Request) {
       if (err instanceof MercadoPagoError) return fail("O Mercado Pago não confirmou o cancelamento. Tente novamente.", 502);
       throw err;
     }
-  }, { allowUnpaid: true });
+  }, { allowUnpaid: true, permission: "owner" });
 }
