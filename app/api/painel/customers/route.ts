@@ -14,7 +14,11 @@ export async function GET(req: Request) {
     if (url.searchParams.has("phone")) {
       if (!phone) return ok({ customer: null });
       const rows = await sql.query(
-        "SELECT id,name,phone,cashback_balance::float8 AS cashback_balance FROM customers WHERE establishment_id=$1 AND phone=$2", [establishment.id, phone]);
+        `SELECT c.id,c.name,c.phone,c.cashback_balance::float8 AS cashback_balance,
+           (SELECT count(*)::int FROM orders o WHERE o.customer_id=c.id AND o.status='delivered') AS orders,
+           (SELECT o.destination FROM orders o WHERE o.customer_id=c.id ORDER BY o.created_at DESC LIMIT 1) AS last_destination,
+           (SELECT o.created_at FROM orders o WHERE o.customer_id=c.id ORDER BY o.created_at DESC LIMIT 1) AS last_order_at
+         FROM customers c WHERE c.establishment_id=$1 AND c.phone=$2`, [establishment.id, phone]);
       return ok({ customer: rows[0] || null });
     }
     const q = text(url.searchParams.get("q"), 60);

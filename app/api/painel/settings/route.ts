@@ -64,6 +64,11 @@ export async function PATCH(req: Request) {
     if ("customer_message" in body) set("customer_message", text(body.customer_message, 200) || null);
     if ("menu_description" in body) set("menu_description", text(body.menu_description, 300) || null);
     if ("menu_enabled" in body) set("menu_enabled", Boolean(body.menu_enabled));
+    if ("delivery_target_minutes" in body) {
+      const minutes = Number(body.delivery_target_minutes);
+      if (!Number.isInteger(minutes) || minutes < 10 || minutes > 240) return fail("A meta de entrega deve ficar entre 10 e 240 minutos");
+      set("delivery_target_minutes", minutes);
+    }
     if ("cashback_percent" in body) {
       const pct = money(body.cashback_percent);
       if (pct === null || pct > 50) return fail("O cashback deve ficar entre 0% e 50%");

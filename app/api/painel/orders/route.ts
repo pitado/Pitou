@@ -1,7 +1,7 @@
 import { db } from "../../../../lib/db";
 import { customerPhone } from "../../../../lib/cashback";
 import { fail, money, ok, readJson, text, coordinate } from "../../../../lib/http";
-import { geocode } from "../../../../lib/orders";
+import { geocode, paymentFields } from "../../../../lib/orders";
 import { withAccount } from "../../../../lib/panel";
 import { validUuid } from "../../../../lib/security";
 
@@ -24,6 +24,8 @@ export async function POST(req: Request) {
     if (useCashback > 0 && !phone) return fail("Informe o telefone do cliente para usar o cashback");
     if (useCashback > 0 && (total === null || useCashback > total)) return fail("O cashback usado não pode passar do valor do pedido");
     if (courierId !== null && !validUuid(courierId)) return fail("Entregador inválido");
+    const pay = paymentFields(body, money);
+    if (!pay.ok) return fail(pay.error);
 
     const sql = db();
     if (courierId) {
@@ -52,16 +54,16 @@ export async function POST(req: Request) {
              WHERE $9::numeric>0 AND id=$8 AND establishment_id=$1 AND cashback_balance>=$9::numeric RETURNING id),
            o AS (
              INSERT INTO orders(establishment_id,courier_id,customer_name,customer_phone,destination,notes,customer_id,total_amount,cashback_used,
-               destination_latitude,destination_longitude,number,cashback_percent_at_order,cashback_min_at_order)
+               destination_latitude,destination_longitude,number,cashback_percent_at_order,cashback_min_at_order,payment_method,change_for,delivery_fee)
              SELECT $1,$2,$3,$4,$5,$6,$8,$7,$9::numeric,$10,$11,
-               (SELECT coalesce(max(number),0)+1 FROM orders WHERE establishment_id=$1),e.cashback_percent,e.cashback_min_order
+               (SELECT coalesce(max(number),0)+1 FROM orders WHERE establishment_id=$1),e.cashback_percent,e.cashback_min_order,$12,$13,$14
              FROM establishments e WHERE e.id=$1 AND ($9::numeric=0 OR EXISTS(SELECT 1 FROM r))
              RETURNING id,number,tracking_token),
            e AS (
              INSERT INTO cashback_entries(establishment_id,customer_id,order_id,amount,kind)
              SELECT $1,$8,o.id,-$9::numeric,'redeem' FROM o WHERE $9::numeric>0)
            SELECT * FROM o`,
-          [eid, courierId, customerName, phone || null, destination, notes || null, total, customerId, useCashback, point?.lat ?? null, point?.lng ?? null]);
+          [eid, courierId, customerName, phone || null, destination, notes || null, total, customerId, useCashback, point?.lat ?? null, point?.lng ?? null, pay.method, pay.changeFor, pay.deliveryFee]);
         if (!rows.length) return fail("Saldo de cashback insuficiente para este cliente", 409);
         await sql.query("INSERT INTO delivery_updates(order_id,status,actor_type) VALUES($1,'preparing','establishment')", [rows[0].id]);
         return ok({ order: rows[0] }, 201);
