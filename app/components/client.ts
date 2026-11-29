@@ -59,3 +59,17 @@ export function mapsLinks(point: { lat: number; lng: number } | null, address: s
 }
 export const toPoint = (lat: unknown, lng: unknown) =>
   lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) ? { lat: Number(lat), lng: Number(lng) } : null;
+
+export { paymentLabel, amountToCharge, paymentText } from "../../lib/payment";
+/** Minutos desde um instante. */
+export const minutesSince = (v: string | null | undefined, now = Date.now()) => v ? Math.max(0, Math.floor((now - new Date(v).getTime()) / 60000)) : 0;
+export function ago(v: string | null | undefined, now = Date.now()) {
+  if (!v) return "nunca";
+  const m = minutesSince(v, now);
+  if (m < 1) return "agora";
+  if (m < 60) return `há ${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `há ${h} h`;
+  return `há ${Math.floor(h / 24)} d`;
+}
+export const vehicleLabel: Record<string, string> = { moto: "Moto", bike: "Bicicleta", carro: "Carro", ape: "A pé" };

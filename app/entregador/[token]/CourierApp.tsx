@@ -7,7 +7,7 @@ import PitouLogo from "../../components/PitouLogo";
 import BrandLogo from "../../components/BrandLogo";
 import BrandFont from "../../components/BrandFont";
 import { brandStyle, type Theme } from "../../../lib/brand";
-import { api, brl, mapsLinks, phone, statusLabel, time, toPoint } from "../../components/client";
+import { amountToCharge, api, brl, paymentText, mapsLinks, phone, statusLabel, time, toPoint } from "../../components/client";
 import Radar, { bearingDeg, distanceText } from "../../components/Radar";
 import { distanceMeters } from "../../../lib/geo";
 
@@ -15,6 +15,7 @@ type Order = {
   id: string; number: number | null; customer_name: string; customer_phone: string | null; destination: string;
   destination_latitude: number | null; destination_longitude: number | null; notes: string | null;
   status: "preparing" | "on_route" | "arrived"; customer_ready: boolean; total_amount: number | null; cashback_used: number; created_at: string;
+  payment_method: string | null; change_for: number | null; delivery_fee: number | null;
   code_attempts_left?: number;
 };
 type Data = { courier: { name: string; establishment_name: string; establishment_phone: string | null; logo_url: string | null; brand_color: string | null; theme: Theme | null }; orders: Order[]; today: { delivered: number } };
@@ -148,7 +149,8 @@ export default function CourierApp({ token }: { token: string }) {
     {data.orders.map(o => {
       const point = toPoint(o.destination_latitude, o.destination_longitude);
       const links = mapsLinks(point, o.destination);
-      const toCharge = o.total_amount != null ? o.total_amount - (o.cashback_used || 0) : null;
+      const toCharge = o.payment_method === "pago" ? null : amountToCharge(o);
+      const pay = paymentText(o);
       const me = lastPos.current && gps.state === "on" ? { lat: lastPos.current.latitude, lng: lastPos.current.longitude } : null;
       const dist = point && me ? distanceMeters(me, point) : null;
       const step = o.status === "arrived" ? 3 : 2;
@@ -167,7 +169,8 @@ export default function CourierApp({ token }: { token: string }) {
         <p className="pt-row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}><MapPin size={18} style={{ flex: "none", marginTop: 2 }} aria-hidden="true" /> <span>{o.destination}</span></p>
         {o.notes && <p className="pt-notice">{o.notes}</p>}
         <dl className="pt-kv">
-          {toCharge != null && <><dt>Cobrar</dt><dd><b>{brl(toCharge)}</b>{o.cashback_used > 0 && <span className="pt-muted"> (já descontado {brl(o.cashback_used)} de cashback)</span>}</dd></>}
+          {toCharge != null && <><dt>Cobrar</dt><dd><b>{brl(toCharge)}</b>{o.cashback_used > 0 && <span className="pt-muted"> (já descontado {brl(o.cashback_used)} de cashback)</span>}{o.delivery_fee ? <span className="pt-muted"> (com {brl(o.delivery_fee)} de entrega)</span> : null}</dd></>}
+          {pay && <><dt>Pagamento</dt><dd><b>{pay}</b></dd></>}
           <dt>Pedido feito</dt><dd>{time(o.created_at)}</dd>
         </dl>
         <div className="pt-row">
