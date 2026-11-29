@@ -48,23 +48,31 @@ export function makePixMatrix(payload: string): PixMatrix | null {
     const m = qr.modules, size = m.size;
     const original: PixMatrix = { size, data: Uint8Array.from(m.data), branded: false };
     if (decodeMatrix(original) !== payload) return null;
-    for (const fraction of [.25, .21, .17]) {
-      let side = Math.min(19, Math.floor(size * fraction));
-      if (side % 2 === 0) side--;
-      if (side < 9) continue;
-      const start = Math.floor((size - side) / 2);
-      const data = original.data.slice();
-      let changed = 0, reserved = 0;
-      for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
-        const row = start + y, col = start + x;
-        const wanted = Number(P[Math.floor(y * P.length / side)][Math.floor(x * P[0].length / side)]);
-        const i = row * size + col;
-        if (m.isReserved(row, col)) { if (data[i] !== wanted) reserved++; continue; }
-        if (data[i] !== wanted) { data[i] = wanted; changed++; }
+    // A central alignment target can occupy the exact center. Find an unobstructed
+    // area near it instead of erasing or drawing through any functional modules.
+    const offsets = [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10];
+    for (const side of [13, 11, 9, 7]) {
+      if (side > size * .29) continue;
+      const center = Math.floor((size - side) / 2);
+      const candidates: {row:number;col:number;distance:number;data:Uint8Array;changed:number}[] = [];
+      for (const dy of offsets) for (const dx of offsets) {
+        const row = center + dy, col = center + dx;
+        if (row < 9 || col < 9 || row + side > size - 8 || col + side > size - 8) continue;
+        let reserved = false, changed = 0;
+        const data = original.data.slice();
+        for (let y = 0; y < side && !reserved; y++) for (let x = 0; x < side; x++) {
+          if (m.isReserved(row+y,col+x)) { reserved = true; break; }
+          const wanted = Number(P[Math.floor((y+.5)*P.length/side)][Math.floor((x+.5)*P[0].length/side)]);
+          const i = (row+y)*size+col+x;
+          if (data[i] !== wanted) { data[i]=wanted; changed++; }
+        }
+        if (!reserved && changed <= size*size*.035) candidates.push({row,col,distance:dx*dx+dy*dy,data,changed});
       }
-      if (reserved > side || changed > size * size * .035) continue;
-      const branded: PixMatrix = { size, data, branded: true };
-      if (decodeMatrix(branded, 4) === payload && decodeMatrix(branded, 7) === payload) return branded;
+      candidates.sort((a,b)=>a.distance-b.distance || a.changed-b.changed);
+      for (const c of candidates.slice(0,12)) {
+        const branded: PixMatrix = {size,data:c.data,branded:true};
+        if (decodeMatrix(branded,4) === payload && decodeMatrix(branded,7) === payload) return branded;
+      }
     }
     return original;
   } catch { return null; }
