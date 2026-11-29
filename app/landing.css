@@ -270,7 +270,7 @@
 .lp-final p { font-size: 18px; opacity: .74; }
 .lp-final-moto { position: absolute; right: 16%; bottom: 0; width: min(420px, 38%); }
 .lp-final-box { position: absolute; right: 2%; bottom: 0; width: min(560px, 46%); }
-.lp-footer { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 28px; padding-block: clamp(56px, 7vw, 88px) 40px; color: var(--lp-text-2); font-size: 15px; }
+.lp-footer { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 28px; padding-block: clamp(56px, 7vw, 88px) 40px; color: var(--lp-text-2); font-size: 15px; }
 .lp-footer-brand p { margin-top: 12px; max-width: 320px; }
 .lp-footer nav { display: grid; gap: 10px; align-content: start; }
 .lp-footer nav b { color: var(--lp-text); }
@@ -461,7 +461,7 @@
 /* Link para o cliente: prévia da mensagem no WhatsApp e links de teste que funcionam. */
 .lp-chat { margin: 6px 0 2px; padding: 14px; border-radius: 22px; background: #E7DFD4 radial-gradient(rgba(11, 18, 8, .06) 1px, transparent 1.4px) 0 0 / 14px 14px; }
 .lp-chat-bubble { position: relative; max-width: 92%; padding: 9px 12px 8px; border-radius: 4px 16px 16px 16px; background: #fff; color: #111b21; box-shadow: 0 1px 1px rgba(11, 18, 8, .12); display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
-.lp-chat-bubble small { font-weight: 700; color: #128C7E; font-size: 12px; }
+.lp-chat-bubble small { font-weight: 700; color: #0B7A6E; font-size: 12px; }
 .lp-chat-link { color: #027EB5; text-decoration: underline; word-break: break-all; }
 .lp-chat-bubble time { justify-self: end; font-size: 11px; color: #667781; }
 .lp-link-box { color: var(--lp-ink); text-decoration: none; min-width: 0; }

@@ -3,6 +3,7 @@ import { db } from "../lib/db";
 import { accessFor, billingColumns } from "../lib/billing";
 import { validSlug } from "../lib/slug";
 import { siteUrl } from "../lib/seo";
+import { guias, ultimaAtualizacao } from "../lib/guias";
 
 // Gerado a cada pedido para incluir os cardápios públicos que estão no ar.
 export const dynamic = "force-dynamic";
@@ -28,6 +29,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: `${siteUrl}/`, changeFrequency: "weekly", priority: 1 },
     { url: `${siteUrl}/demo`, changeFrequency: "monthly", priority: 0.7 },
+    // Guias para estabelecimentos: entram sozinhos ao serem adicionados em lib/guias.
+    { url: `${siteUrl}/guias`, lastModified: ultimaAtualizacao(), changeFrequency: "weekly", priority: 0.8 },
+    ...guias.map(g => ({ url: `${siteUrl}/guias/${g.slug}`, lastModified: g.atualizadoEm, changeFrequency: "monthly" as const, priority: 0.7 })),
     ...menus,
   ];
 }
