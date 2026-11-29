@@ -1,8 +1,9 @@
 import type { Theme } from "../../lib/brand";
+import type { Role } from "../../lib/roles";
 
 export type Establishment = {
   id: string; name: string; slug: string | null; phone: string | null; address: string | null;
-  latitude: number | null; longitude: number | null; logo_url: string | null; brand_color: string | null; customer_message: string | null; theme: Theme;
+  latitude: number | null; longitude: number | null; legal_name: string | null; document: string | null; contact_email: string | null; logo_url: string | null; brand_color: string | null; customer_message: string | null; theme: Theme;
   menu_description: string | null; menu_enabled: boolean; extra_couriers: number; delivery_target_minutes: number;
   cashback_percent: number; cashback_min_order: number;
 };
@@ -28,6 +29,6 @@ export type Today = { delivered: number; active: number; revenue: number; cashba
 export type Access = { active: boolean; reason: "admin" | "exempt" | "paid" | "trial" | "none"; trialEndsAt: string | null; paidUntil: string | null };
 export type Subscription = { status: string | null; amount: number | null; payerEmail: string | null; paidUntil: string | null };
 export type Overview = {
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; role: Role };
   establishment: Establishment; plan: Plan; access: Access; subscription: Subscription; couriers: Courier[]; orders: Order[]; today: Today;
 };

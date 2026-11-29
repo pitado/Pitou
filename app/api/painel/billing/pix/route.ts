@@ -63,5 +63,5 @@ export async function POST(req: Request) {
       }
       return fail("Não foi possível confirmar a criação do Pix. Tente novamente com os mesmos dados.",503);
     }
-  },{allowUnpaid:true});
+  },{allowUnpaid:true,permission:"owner"});
 }

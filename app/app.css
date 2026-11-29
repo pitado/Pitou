@@ -191,6 +191,7 @@
 
 /* Entrar e criar conta */
 .pt-auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px; }
+.pt-auth.pt-auth-solo { grid-template-columns: 1fr; }
 .pt-auth-side { display: flex; flex-direction: column; min-width: 0; }
 .pt-auth-side > .pt-auth-brand { padding: 18px 20px; text-decoration: none; }
 .pt-auth-center { flex: 1; display: grid; place-items: center; padding: 8px 16px 48px; }
@@ -529,6 +530,17 @@
 .pt-billing-methods { display: flex; gap: 8px; flex-wrap: wrap; }
 .pt-billing-methods .pt-choice { min-height: 46px; }
 .pt-pix-payment img { display: block; margin: 0 auto; max-width: 100%; height: auto; border: 10px solid white; border-radius: 12px; background: white; }
+
+/* Conta e plano: escolha do tipo de acesso, faturas e seções */
+.pt-role-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.pt-role-choices .pt-choice { border-radius: 18px; padding: 12px 14px; min-height: 0; text-align: left; align-items: flex-start; font-weight: 500; }
+.pt-role-choices .pt-choice[aria-pressed="true"] small { color: inherit; opacity: .78; }
+.pt-badge.paid { background: var(--lime-soft); color: var(--lime-ink); }
+.pt-badge.pending { background: var(--yellow); color: #0B1208; }
+.pt-badge.failed, .pt-badge.refunded { background: var(--red-soft); color: var(--red); }
+.pt-person { min-width: 0; overflow-wrap: anywhere; }
+.pt-person > span { display: block; }
+.pt-table-cards td > .pt-badge { justify-self: start; }
 
 /* ===== Operação: barra de pedidos, quadro, mapa da operação, histórico e entregadores ===== */
 .pt-stat-alert { background: var(--red-soft) !important; border-color: rgba(255, 138, 122, .45) !important; }

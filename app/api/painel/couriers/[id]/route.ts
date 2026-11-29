@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: Context) {
         ORDER BY created_at DESC LIMIT 15`, [id, establishment.id]),
     ]);
     return ok({ payouts, recent });
-  });
+  }, { permission: "manage" });
 }
 
 export async function PATCH(req: Request, { params }: Context) {
@@ -91,5 +91,5 @@ export async function PATCH(req: Request, { params }: Context) {
       return ok({ ok: true });
     }
     return fail("Ação desconhecida");
-  });
+  }, { permission: "manage" });
 }

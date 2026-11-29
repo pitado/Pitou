@@ -6,18 +6,21 @@ import { validSlug } from "../../../../lib/slug";
 import { pricing } from "../../../pricing";
 import { monthlyAmount, updatePreapproval } from "../../../../lib/billing";
 import { cleanTheme } from "../../../../lib/brand";
+import { can } from "../../../../lib/roles";
 
 export const runtime = "nodejs";
 
 // Atualiza perfil, cashback, cardápio e entregadores adicionais. Só os campos enviados mudam.
 export async function PATCH(req: Request) {
-  return withAccount(req, async ({ establishment }) => {
+  return withAccount(req, async ({ establishment, user }) => {
     const body = await readJson(req);
     const sql = db();
     const eid = establishment.id;
     const sets: string[] = [];
     const args: unknown[] = [];
     const set = (column: string, value: unknown) => { args.push(value); sets.push(`${column}=$${args.length}`); };
+    if (("extra_couriers" in body || "menu_enabled" in body) && !can(user.role, "owner"))
+      return fail("Só o dono da conta pode mudar o plano (vagas e Menu Digital).", 403, { code: "forbidden" });
 
     if ("name" in body) {
       const name = text(body.name, 90);
@@ -61,6 +64,20 @@ export async function PATCH(req: Request) {
       const next = { ...cleanTheme(body.theme), ...(saved.bg_image ? { bg_image: saved.bg_image } : {}) };
       set("theme", JSON.stringify(next));
     }
+    if ("legal_name" in body || "document" in body || "contact_email" in body) {
+      if (!can(user.role, "owner")) return fail("Só o dono da conta pode mudar os dados de cobrança.", 403, { code: "forbidden" });
+      if ("legal_name" in body) set("legal_name", text(body.legal_name, 120) || null);
+      if ("document" in body) {
+        const doc = digits(body.document);
+        if (doc && (!/^(\d{11}|\d{14})$/.test(doc) || /^(\d)\1+$/.test(doc))) return fail("CPF ou CNPJ inválido");
+        set("document", doc || null);
+      }
+      if ("contact_email" in body) {
+        const mail = text(body.contact_email, 160).toLowerCase();
+        if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) return fail("E-mail de contato inválido");
+        set("contact_email", mail || null);
+      }
+    }
     if ("customer_message" in body) set("customer_message", text(body.customer_message, 200) || null);
     if ("menu_description" in body) set("menu_description", text(body.menu_description, 300) || null);
     if ("menu_enabled" in body) set("menu_enabled", Boolean(body.menu_enabled));
@@ -100,7 +117,7 @@ export async function PATCH(req: Request) {
     if(!changed.length) return fail("O plano pago por Pix só pode ser alterado na próxima mensalidade.",409);
     if ("extra_couriers" in body || "menu_enabled" in body) return ok({ ok: true, billing: await syncAmount(eid) });
     return ok({ ok: true });
-  });
+  }, { permission: "manage" });
 }
 
 // Mudou entregadores adicionais ou Menu Digital: ajusta o valor da assinatura no Mercado Pago a partir da próxima cobrança.

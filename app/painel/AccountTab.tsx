@@ -5,6 +5,10 @@ import { MapPin } from "lucide-react";
 import { api, brl } from "../components/client";
 import type { Overview } from "./types";
 import Subscription from "./Subscription";
+import TeamCard from "./TeamCard";
+import InvoicesCard from "./InvoicesCard";
+import MyAccountCard from "./MyAccountCard";
+import { can } from "../../lib/roles";
 
 export default function AccountTab({ data, refresh }: { data: Overview; refresh: () => Promise<void> }) {
   const { establishment: e, plan, user } = data;
@@ -33,8 +37,15 @@ export default function AccountTab({ data, refresh }: { data: Overview; refresh:
       { enableHighAccuracy: true, timeout: 15000 });
   }
 
+  function billingData(ev: FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    save(Object.fromEntries(new FormData(ev.currentTarget)), "Dados de cobrança salvos.");
+  }
+
   const extraTotal = plan.extraCouriers * plan.extraCourierPrice;
+  const owner = can(user.role, "owner"), manager = can(user.role, "manage");
   return <>
+    {owner && <>
     <Subscription onChange={refresh} />
     <div className="pt-card pt-stack">
       <h2>Seu plano</h2>
@@ -54,7 +65,10 @@ export default function AccountTab({ data, refresh }: { data: Overview; refresh:
       </div>
       <p className="pt-small pt-muted">Sem fidelidade. Cancele quando quiser e pague somente enquanto utilizar. Mudanças nas vagas ou no Menu Digital ajustam o valor da assinatura a partir da próxima cobrança.</p>
     </div>
-    <form className="pt-card pt-stack" onSubmit={profile}>
+    <InvoicesCard />
+    <TeamCard me={user.id} establishmentName={e.name} />
+    </>}
+    {manager &&     <form className="pt-card pt-stack" onSubmit={profile}>
       <h2>Dados do estabelecimento</h2>
       <div className="pt-form-grid">
         <label className="pt-field"><span>Nome</span><input name="name" required minLength={2} defaultValue={e.name} /></label>
@@ -68,10 +82,19 @@ export default function AccountTab({ data, refresh }: { data: Overview; refresh:
       {saved && <p className="pt-success">{saved}</p>}
       {error && <p className="pt-error" role="alert">{error}</p>}
       <button className="pt-btn" disabled={busy}>Salvar dados</button>
-    </form>
-    <div className="pt-card pt-stack">
-      <h2>Acesso</h2>
-      <p className="pt-muted">{user.name} · {user.email}</p>
-    </div>
+    </form>}
+    {owner && <form className="pt-card pt-stack" onSubmit={billingData}>
+      <div>
+        <h2>Dados para cobrança</h2>
+        <p className="pt-muted" style={{ marginTop: 4 }}>Opcional. Usados para preencher o Pix e para contato sobre a sua assinatura.</p>
+      </div>
+      <div className="pt-form-grid">
+        <label className="pt-field"><span>Razão social ou nome completo</span><input name="legal_name" maxLength={120} defaultValue={e.legal_name || ""} autoComplete="organization" /></label>
+        <label className="pt-field"><span>CPF ou CNPJ</span><input name="document" inputMode="numeric" maxLength={18} defaultValue={e.document || ""} /></label>
+      </div>
+      <label className="pt-field"><span>E-mail para avisos de cobrança</span><input name="contact_email" type="email" maxLength={160} defaultValue={e.contact_email || ""} placeholder={user.email} /></label>
+      <button className="pt-btn pt-btn-light" disabled={busy}>Salvar dados de cobrança</button>
+    </form>}
+    <MyAccountCard user={user} refresh={refresh} />
   </>;
 }

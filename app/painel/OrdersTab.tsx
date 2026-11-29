@@ -1,5 +1,6 @@
 "use client";
 
+import { can } from "../../lib/roles";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   AlertTriangle, Bell, BellOff, Check, ClipboardPaste, Clock, Columns3, Copy, List, Map as MapIcon, MessageCircle, Pencil, Plus, RotateCcw, Search,
@@ -152,8 +153,10 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
       <div className={"pt-stat" + (late.length ? " pt-stat-alert" : "")}><b>{late.length}</b><span>Atrasados agora</span></div>
     </div>
     {activeCouriers.length === 0 && <div className="pt-notice pt-between">
-      <span>Cadastre seus entregadores para começar a enviar pedidos.</span>
-      <button className="pt-btn pt-btn-sm" onClick={() => goTo("entregadores")}>Cadastrar entregadores</button>
+      {can(data.user.role, "manage") ? <>
+        <span>Cadastre seus entregadores para começar a enviar pedidos.</span>
+        <button className="pt-btn pt-btn-sm" onClick={() => goTo("entregadores")}>Cadastrar entregadores</button>
+      </> : <span>Nenhum entregador cadastrado ainda. Peça ao dono ou gerente para cadastrar.</span>}
     </div>}
 
     <div className="pt-card pt-toolbar">
@@ -168,7 +171,7 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
         <option value="none">Sem entregador</option>
         {couriers.filter(c => c.active).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
-      <TargetEditor target={target} refresh={refresh} />
+      {can(data.user.role, "manage") ? <TargetEditor target={target} refresh={refresh} /> : <span className="pt-btn pt-btn-light pt-btn-sm" title="Tempo máximo até a entrega"><Target size={16} aria-hidden="true" /> Meta {target} min</span>}
       <button className="pt-btn pt-btn-light pt-btn-sm" onClick={toggleSound} aria-pressed={sound} title="Tocar um alerta quando um pedido atrasar ou o cliente avisar que está pronto">
         {sound ? <Bell size={16} aria-hidden="true" /> : <BellOff size={16} aria-hidden="true" />} {sound ? "Alerta ligado" : "Alerta desligado"}
       </button>
