@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Copy, ExternalLink, Plus } from "lucide-react";
+import { Copy, ExternalLink, Plus, Upload } from "lucide-react";
 import { api, brl } from "../components/client";
 import type { Overview } from "./types";
+import MenuImport from "./MenuImport";
 
 type Product = { id: string; name: string; description: string | null; category: string | null; price: number; photo_url: string | null; available: boolean };
 
@@ -13,6 +14,8 @@ export default function MenuTab({ data, refresh }: { data: Overview; refresh: ()
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [notice, setNotice] = useState("");
   const menuUrl = typeof window === "undefined" ? "" : `${location.origin}/m/${e.slug}`;
 
   const load = useCallback(() => api<{ products: Product[] }>("/api/painel/menu").then(r => setProducts(r.products)).catch(err => setError(err.message)), []);
@@ -61,10 +64,15 @@ export default function MenuTab({ data, refresh }: { data: Overview; refresh: ()
     </div>
     <div className="pt-card pt-stack">
       <div className="pt-between"><h2>Produtos ({products.length})</h2>
-        <button className="pt-btn" onClick={() => setEditing("new")}><Plus size={17} /> Adicionar produto</button>
+        <div className="pt-row">
+          <button className="pt-btn pt-btn-light" onClick={() => { setImporting(true); setEditing(null); setNotice(""); }}><Upload size={17} /> Importar cardápio</button>
+          <button className="pt-btn" onClick={() => { setEditing("new"); setImporting(false); }}><Plus size={17} /> Adicionar produto</button>
+        </div>
       </div>
+      {importing && <MenuImport onClose={() => setImporting(false)} onImported={msg => { setImporting(false); setNotice(msg); load(); }} />}
+      {notice && <p className="pt-success" role="status">{notice}</p>}
       {editing && <ProductForm product={editing === "new" ? null : editing} categories={categories} onDone={() => { setEditing(null); load(); }} onDelete={remove} />}
-      {products.length === 0 && !editing && <div className="pt-empty">Nenhum produto cadastrado.</div>}
+      {products.length === 0 && !editing && !importing && <div className="pt-empty">Nenhum produto cadastrado. Já tem cardápio em outro app ou no papel? Use <b>Importar cardápio</b>.</div>}
       {categories.map(cat => <div key={cat} className="pt-stack">
         <p className="pt-section-label">{cat}</p>
         <div className="pt-products">

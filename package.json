@@ -11,8 +11,7 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "test:pedidos-whatsapp": "node --experimental-strip-types scripts/test-order-text.mjs",
-    "test:pix-qr": "node --experimental-strip-types scripts/test-pix-qr.mjs"
+    "test:pedidos-whatsapp": "node --experimental-strip-types scripts/test-order-text.mjs"
   },
   "dependencies": {
     "next": "^15.5.0",
@@ -21,8 +20,7 @@
     "lucide-react": "^0.468.0",
     "@neondatabase/serverless": "^1.0.0",
     "maplibre-gl": "^6.16.0",
-    "qrcode": "1.5.4",
-    "jsqr": "1.4.0"
+    "@anthropic-ai/sdk": "^1.14.0"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
@@ -30,7 +28,6 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@opennextjs/cloudflare": "^1.0.0",
-    "wrangler": "^4.0.0",
-    "@types/qrcode": "^1.5.5"
+    "wrangler": "^4.0.0"
   }
 }
