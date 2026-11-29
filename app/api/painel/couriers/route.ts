@@ -22,5 +22,5 @@ export async function POST(req: Request) {
     if (!rows.length) return fail("Você já usa todas as vagas de entregador do plano.", 409, { code: "courier_limit" });
     await sql.query("INSERT INTO courier_access_tokens(courier_id,token_hash) VALUES($1,$2)", [rows[0].id, await hashToken(token)]);
     return ok({ courier: rows[0], courier_url: new URL("/entregador/" + token, req.url).toString() }, 201);
-  });
+  }, { permission: "manage" });
 }

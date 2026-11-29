@@ -52,5 +52,5 @@ export async function PATCH(req: Request, { params }: Context) {
       return ok({ ok: true });
     }
     return fail("Ação desconhecida");
-  });
+  }, { permission: "manage" });
 }

@@ -1,7 +1,8 @@
 import { db } from "../../../../lib/db";
 import { customerPhone } from "../../../../lib/cashback";
-import { ok, text } from "../../../../lib/http";
+import { fail, ok, text } from "../../../../lib/http";
 import { withAccount } from "../../../../lib/panel";
+import { can } from "../../../../lib/roles";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,7 @@ const LAST_ORDER = `LEFT JOIN LATERAL (
     WHERE customer_id=c.id AND establishment_id=c.establishment_id AND demo_session_id IS NULL AND status<>'cancelled'
     ORDER BY created_at DESC LIMIT 1) lo ON true`;
 export async function GET(req: Request) {
-  return withAccount(req, async ({ establishment }) => {
+  return withAccount(req, async ({ establishment, user }) => {
     const url = new URL(req.url);
     const sql = db();
     const phone = customerPhone(url.searchParams.get("phone"));
@@ -37,6 +38,7 @@ export async function GET(req: Request) {
         [establishment.id, q.replace(/[%_\\]/g, "") + "%", "% " + q.replace(/[%_\\]/g, "") + "%", digits]);
       return ok({ customers: rows });
     }
+    if (!can(user.role, "manage")) return fail("Seu acesso não permite ver a lista de clientes.", 403, { code: "forbidden" });
     const q = text(url.searchParams.get("q"), 60);
     const like = "%" + q.replace(/[%_\\]/g, "") + "%";
     const num = customerPhone(q) || q.replace(/\D/g, "");

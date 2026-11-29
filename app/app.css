@@ -191,6 +191,7 @@
 
 /* Entrar e criar conta */
 .pt-auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px; }
+.pt-auth.pt-auth-solo { grid-template-columns: 1fr; }
 .pt-auth-side { display: flex; flex-direction: column; min-width: 0; }
 .pt-auth-side > .pt-auth-brand { padding: 18px 20px; text-decoration: none; }
 .pt-auth-center { flex: 1; display: grid; place-items: center; padding: 8px 16px 48px; }
@@ -544,3 +545,14 @@
 .pt-suggest b { font-size: 14px; }
 .pt-suggest span { font-size: 12px; font-weight: 450; color: var(--subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pt-checkout-items { margin: 0; padding: 12px 14px; list-style: none; display: grid; gap: 4px; border-radius: 16px; background: var(--pt-overlay, rgba(255, 255, 255, .05)); font-size: 14px; }
+
+/* Conta e plano: escolha do tipo de acesso, faturas e seções */
+.pt-role-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.pt-role-choices .pt-choice { border-radius: 18px; padding: 12px 14px; min-height: 0; text-align: left; align-items: flex-start; font-weight: 500; }
+.pt-role-choices .pt-choice[aria-pressed="true"] small { color: inherit; opacity: .78; }
+.pt-badge.paid { background: var(--lime-soft); color: var(--lime-ink); }
+.pt-badge.pending { background: var(--yellow); color: #0B1208; }
+.pt-badge.failed, .pt-badge.refunded { background: var(--red-soft); color: var(--red); }
+.pt-person { min-width: 0; overflow-wrap: anywhere; }
+.pt-person > span { display: block; }
+.pt-table-cards td > .pt-badge { justify-self: start; }

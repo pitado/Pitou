@@ -1,5 +1,6 @@
 "use client";
 
+import { can } from "../../lib/roles";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Check, ClipboardPaste, Copy, MessageCircle, Plus, ShieldCheck, Sparkles, X } from "lucide-react";
 import LiveMap from "../components/LiveMap";
@@ -48,8 +49,10 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
       <div className="pt-stat"><b>{today.avg_minutes != null ? today.avg_minutes + " min" : "–"}</b><span>Tempo médio de entrega</span></div>
     </div>
     {activeCouriers.length === 0 && <div className="pt-notice pt-between">
-      <span>Cadastre seus entregadores para começar a enviar pedidos.</span>
-      <button className="pt-btn pt-btn-sm" onClick={() => goTo("entregadores")}>Cadastrar entregadores</button>
+      {can(data.user.role, "manage") ? <>
+        <span>Cadastre seus entregadores para começar a enviar pedidos.</span>
+        <button className="pt-btn pt-btn-sm" onClick={() => goTo("entregadores")}>Cadastrar entregadores</button>
+      </> : <span>Nenhum entregador cadastrado ainda. Peça ao dono ou gerente para cadastrar.</span>}
     </div>}
     <div className="pt-orders">
       <div className="pt-order-list">
