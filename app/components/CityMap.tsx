@@ -2,8 +2,10 @@
 // avenidas, rio com pontes, parque e nomes de rua sutis. A rota em verde-limão segue o traço
 // contínuo da logo e termina no pino do destino.
 //
-// Ele é a referência de arte dos mapas do Pitou. Por enquanto a cena é fixa (página inicial);
-// as cores e camadas daqui servem de guia para os mapas internos.
+// Ele é a referência de arte dos mapas do Pitou. A cena (ruas, rio, parque) é fixa; o entregador
+// e a rota se posicionam pela distância e direção reais. Usado na home e nas telas de chegada.
+
+import { useId } from "react";
 
 const W = 460, H = 320;
 
@@ -21,11 +23,57 @@ const hStreets: Street[] = [
   { at: 272, w: 12, name: "R. Ipê" },
 ];
 
-// Destino (porta do cliente) e entregador.
+// Destino (porta do cliente) fica sempre na Av. das Flores.
 const DX = 238, DY = 176;
-const CX = 300, CY = 228;
-const trail = `M${W + 20} 272 L${CX + 18} 272 Q${CX} 272 ${CX} 254 L${CX} ${CY}`;
-const route = `M${CX} ${CY} L${CX} ${DY + 18} Q${CX} ${DY} ${CX - 18} ${DY} L${DX} ${DY}`;
+const scales = [[10, 30, 60], [50, 150, 300], [250, 500, 1000], [1000, 2000, 4000]];
+
+// Posição do entregador: a distância vira raio (escala ajustável, como num radar) e a direção
+// vira ângulo; depois o ponto "gruda" na rua mais próxima para a rota andar pelas ruas.
+function placeCourier(d: number | null, bearing: number) {
+  const rings = scales.find(s => d == null || d <= s[2]) || scales[scales.length - 1];
+  const radii = [58, 104, 150];
+  let r = 150;
+  if (d != null) {
+    if (d <= rings[0]) r = 26 + (d / rings[0]) * (radii[0] - 26);
+    else if (d <= rings[1]) r = radii[0] + ((d - rings[0]) / (rings[1] - rings[0])) * (radii[1] - radii[0]);
+    else r = radii[1] + ((Math.min(d, rings[2]) - rings[1]) / (rings[2] - rings[1])) * (radii[2] - radii[1]);
+  }
+  const a = (bearing - 90) * Math.PI / 180;
+  let x = Math.min(Math.max(DX + Math.cos(a) * r * 1.15, 24), W - 24);
+  let y = Math.min(Math.max(DY + Math.sin(a) * r * .78, 24), H - 24);
+  const v = vStreets.map(s => s.at).sort((p, q) => Math.abs(p - x) - Math.abs(q - x))[0];
+  const h = hStreets.map(s => s.at).sort((p, q) => Math.abs(p - y) - Math.abs(q - y))[0];
+  const onVertical = Math.abs(v - x) <= Math.abs(h - y);
+  if (onVertical) x = v; else y = h;
+  return { x: Math.round(x), y: Math.round(y), onVertical, scale: rings[0] };
+}
+
+// Rota pelas ruas, com cantos arredondados, do entregador até a porta.
+function streetRoute(x: number, y: number, onVertical: boolean) {
+  const pts: [number, number][] = [[x, y]];
+  if (y !== DY) {
+    if (!onVertical) {
+      // Anda na rua dele até a rua vertical mais próxima do destino, entre os dois.
+      const v = vStreets.map(s => s.at).sort((p, q) => Math.abs(p - (x + DX) / 2) - Math.abs(q - (x + DX) / 2))[0];
+      pts.push([v, y]); pts.push([v, DY]);
+    } else pts.push([x, DY]);
+  }
+  pts.push([DX, DY]);
+  const clean = pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
+  let d = `M${clean[0][0]} ${clean[0][1]}`;
+  for (let i = 1; i < clean.length; i++) {
+    const [px, py] = clean[i - 1], [cx, cy] = clean[i], next = clean[i + 1];
+    if (!next) { d += ` L${cx} ${cy}`; break; }
+    const c = Math.min(18, Math.hypot(cx - px, cy - py) / 2, Math.hypot(next[0] - cx, next[1] - cy) / 2);
+    const ux = Math.sign(cx - px), uy = Math.sign(cy - py), nx = Math.sign(next[0] - cx), ny = Math.sign(next[1] - cy);
+    d += ` L${cx - ux * c} ${cy - uy * c} Q${cx} ${cy} ${cx + nx * c} ${cy + ny * c}`;
+  }
+  const [fx, fy] = clean[1] || [DX, DY];
+  const heading = Math.abs(fx - x) > Math.abs(fy - y) ? (fx > x ? 90 : -90) : (fy > y ? 180 : 0);
+  // Caminho já feito: continua pela rua do entregador, para longe do destino, até a borda.
+  const back = onVertical ? `M${x} ${y} L${x} ${fy >= y ? -20 : H + 20}` : `M${x} ${y} L${fx >= x ? -20 : W + 20} ${y}`;
+  return { d, heading, back };
+}
 
 // Rio no canto de cima, cruzado por duas pontes.
 const river = "M-20 92 C30 96 70 80 92 46 S118 -4 122 -20 L172 -20 C166 20 146 64 118 92 S50 146 -20 146 Z";
@@ -90,9 +138,25 @@ function pill(x: number, y: number, text: string, tone: "dark" | "lime" = "dark"
   </g>;
 }
 
-export default function CityMap({ id = "pt-map", centerLabel = "Você", dotLabel }: {
-  id?: string; centerLabel?: string; dotLabel: string;
+export function distanceText(m: number | null | undefined): string {
+  if (m == null) return "";
+  if (m < 30) return "menos de 30 m";
+  if (m < 1000) return `${Math.round(m / 10) * 10} m`;
+  return `${(m / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
+}
+
+export default function CityMap({ id: idProp, distance = 20, bearing = 141, centerLabel = "Você", dotLabel }: {
+  id?: string; distance?: number | null; bearing?: number; centerLabel?: string; dotLabel: string;
 }) {
+  const reactId = useId();
+  const id = idProp || "cm" + reactId.replace(/[^a-zA-Z0-9]/g, "");
+  const d = distance == null ? null : Math.max(0, distance);
+  const { x: CX, y: CY, onVertical, scale } = placeCourier(d, bearing);
+  const { d: route, heading, back: trail } = streetRoute(CX, CY, onVertical);
+  // Rótulos: o do entregador do lado de fora da rota; o do destino em cima do pino, ou embaixo se o entregador estiver lá.
+  const courierBelow = CY >= DY ? CY + 46 <= H - 20 : CY - 46 < 24;
+  const courierLabelY = courierBelow ? CY + 46 : CY - 46;
+  const pinLabelY = CY < DY - 20 && Math.abs(CX - DX) < 110 ? DY + 40 : DY - 66;
   const all = blocks();
   const city = all.filter(b => b.kind === "city" || b.kind === "home");
   const park = all.find(b => b.kind === "park")!;
@@ -116,9 +180,9 @@ export default function CityMap({ id = "pt-map", centerLabel = "Você", dotLabel
   })();
 
   const g = (s: string) => `${id}-${s}`;
-  const label = `${dotLabel} está a menos de 30 m de ${centerLabel === "Você" ? "você" : centerLabel}`;
+  const label = d == null ? `${dotLabel} a caminho` : `${dotLabel} está a ${distanceText(d)}`;
 
-  return <svg className="pt-citymap" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Mapa de chegada: ${label}`} fontFamily="var(--p-body)" style={{ color: "var(--lime, #C3EA5C)" }}>
+  return <svg className="pt-citymap pt-radar" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Mapa de chegada: ${label}`} fontFamily="var(--p-body)" style={{ color: "var(--lime, #C3EA5C)" }}>
     <style>{`
       .pt-citymap{display:block;width:100%;height:auto;border-radius:24px}
       .pt-citymap .cm-pulse{transform-box:fill-box;transform-origin:center;animation:cm-pulse 2.6s ease-out infinite}
@@ -252,18 +316,18 @@ export default function CityMap({ id = "pt-map", centerLabel = "Você", dotLabel
       <rect width={W} height={H} fill={`url(#${g("glow")})`} />
 
       {/* Caminho já feito, apagado */}
-      <path d={trail} fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="3" strokeDasharray="1 8" strokeLinecap="round" />
+      {d != null && <path d={trail} fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="3" strokeDasharray="1 8" strokeLinecap="round" />}
 
       {/* Zona de entrega, achatada como se o mapa estivesse inclinado */}
       <ellipse cx={DX} cy={DY} rx="66" ry="46" fill="currentColor" fillOpacity=".06" stroke="currentColor" strokeOpacity=".5" strokeWidth="1.6" strokeDasharray="2 6" strokeLinecap="round" />
 
       {/* Rota com brilho */}
-      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      {d != null && <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         <path d={route} stroke="currentColor" strokeWidth="14" strokeOpacity=".55" filter={`url(#${g("blur")})`} />
         <path d={route} stroke="#05070C" strokeWidth="13" strokeOpacity=".75" />
         <path d={route} stroke="currentColor" strokeWidth="8" />
         <path className="cm-flow" d={route} stroke="#0B1208" strokeOpacity=".4" strokeWidth="3" strokeDasharray="0.1 13" />
-      </g>
+      </g>}
 
       {/* Pino do destino */}
       <g transform={`translate(${DX} ${DY})`}>
@@ -278,18 +342,18 @@ export default function CityMap({ id = "pt-map", centerLabel = "Você", dotLabel
           <circle cy="-31" r="2.8" fill="currentColor" />
         </g>
       </g>
-      {pill(DX, DY - 66, centerLabel)}
+      {pill(DX, pinLabelY, centerLabel)}
 
-      {/* Entregador indo para o norte */}
+      {/* Entregador, com o cone apontando para onde ele vai */}
       <g transform={`translate(${CX} ${CY})`}>
-        <path d="M0 -6 L-18 -50 Q0 -58 18 -50 Z" fill={`url(#${g("cone")})`} />
+        <path d="M0 -6 L-18 -50 Q0 -58 18 -50 Z" fill={`url(#${g("cone")})`} transform={`rotate(${heading})`} />
         <circle className="cm-halo" r="26" fill="currentColor" fillOpacity=".2" />
         <circle r="18" fill="#05070C" fillOpacity=".5" transform="translate(1.5 3)" filter={`url(#${g("soft")})`} />
         <circle r="17" fill="currentColor" stroke="#05070C" strokeWidth="3" />
         <circle r="17" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="1.2" strokeDasharray="20 200" transform="rotate(-150)" />
-        <path d="M0 -9 L8 8 L0 3.5 L-8 8 Z" fill="#0B1208" strokeLinejoin="round" />
+        <path d="M0 -9 L8 8 L0 3.5 L-8 8 Z" fill="#0B1208" strokeLinejoin="round" transform={`rotate(${heading})`} />
       </g>
-      {pill(CX, CY + 46, dotLabel, "lime")}
+      {pill(CX, courierLabelY, dotLabel, "lime")}
 
       {/* Bússola e escala */}
       <g transform="translate(428 32)">
@@ -301,8 +365,8 @@ export default function CityMap({ id = "pt-map", centerLabel = "Você", dotLabel
       <rect width={W} height={H} fill={`url(#${g("vignette")})`} pointerEvents="none" />
 
       <g transform={`translate(22 ${H - 22})`}>
-        <path d="M0 -4 V0 H44 V-4" fill="none" stroke="#C9D1E3" strokeOpacity=".55" strokeWidth="1.6" />
-        <text x="52" y="1" fontSize="10" fontWeight="600" fill="#C9D1E3" fillOpacity=".6">30 m</text>
+        <path d="M0 -4 V0 H67 V-4" fill="none" stroke="#C9D1E3" strokeOpacity=".55" strokeWidth="1.6" />
+        <text x="75" y="1" fontSize="10" fontWeight="600" fill="#C9D1E3" fillOpacity=".6">{scale >= 1000 ? `${scale / 1000} km` : `${scale} m`}</text>
       </g>
     </g>
     <rect x=".5" y=".5" width={W - 1} height={H - 1} rx="23.5" fill="none" stroke="#fff" strokeOpacity=".08" />

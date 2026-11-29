@@ -2,6 +2,17 @@
 
 O Pitou utiliza o **OpenFreeMap** como mapa de base, renderizado por MapLibre GL JS. Os pontos de motoboy e destino são SVGs simples e legíveis no mobile. O **Mapbox Directions** gera o percurso pelas ruas e uma estimativa para veículos; não é necessário habilitar Google Cloud.
 
+## Mapa base: Mapbox (opcional) ou OpenFreeMap (grátis)
+
+O mapa do cliente, do entregador e do painel usa o **Mapbox** (estilo `dark-v11`, repintado com as cores do Pitou) quando o Worker tem a variável **`MAPBOX_PUBLIC_TOKEN`**. Sem ela, o app usa o OpenFreeMap pelo MapLibre, sem custo. O visual é o mesmo nos dois; o Mapbox traz garantia de disponibilidade e tem cota grátis mensal de carregamentos de mapa.
+
+1. Em https://account.mapbox.com/access-tokens/ crie um token **público** (começa com `pk.`), só com os escopos públicos padrão.
+2. Em "URL restrictions", adicione `https://pitou.com.br` (e `https://www.pitou.com.br`, se usar). Assim ninguém usa o token em outro site.
+3. No Cloudflare → Workers & Pages → `pitou` → Settings → Variables and Secrets, crie **`MAPBOX_PUBLIC_TOKEN`** com o token `pk.`.
+4. Configure alertas de uso/cobrança no Mapbox.
+
+O token público é entregue ao navegador por `/api/maps/config`; isso é esperado para tokens `pk.`. O `MAPBOX_ACCESS_TOKEN` (rotas) continua só no servidor.
+
 ## Ativar a rota e o ETA
 
 1. Acesse https://account.mapbox.com/ e crie sua conta.

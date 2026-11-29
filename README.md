@@ -54,6 +54,7 @@ Worker `pitou`, GitHub branch `main`. Configure em **Settings → Variables and 
 | `DELIVERY_CODE_SECRET` | Secret | Opcional. Segredo para gerar os códigos de entrega. Trocar o valor muda os códigos das entregas em andamento |
 | `PITOU_SIGNUP_CODE` | Secret | Opcional. Se definido, o cadastro de novos estabelecimentos exige este código de convite |
 | `MAPBOX_ACCESS_TOKEN` | Secret | Opcional: rota, previsão de chegada e localização automática dos endereços |
+| `MAPBOX_PUBLIC_TOKEN` | Variável | Opcional: token público `pk.` (restrito ao domínio) para desenhar o mapa com Mapbox; sem ele, usa OpenFreeMap |
 | `MERCADOPAGO_ACCESS_TOKEN` | Secret | Assinatura mensal. `TEST-...` no sandbox, `APP_USR-...` em produção |
 | `MERCADOPAGO_WEBHOOK_SECRET` | Secret | Assinatura secreta do webhook do Mercado Pago |
 | `PITOU_ADMIN_EMAILS` | Variável | E-mails com acesso liberado sem pagar, separados por vírgula |

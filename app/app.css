@@ -149,18 +149,33 @@
 .pt-map-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--subtle); font-weight: 600; }
 .pt-marker { display: grid; place-items: center; border-radius: 50%; }
 .pt-marker svg { width: 20px; height: 20px; }
-.pt-marker-courier { width: 42px; height: 42px; background: var(--lime); color: var(--lime-ink); border: 3px solid #080A10; box-shadow: 0 0 0 8px color-mix(in srgb, var(--lime) 20%, transparent), 0 4px 12px rgba(0, 0, 0, .5); }
+.pt-marker-courier { width: 38px; height: 38px; background: var(--lime, #C3EA5C); color: #0B1208; border: 3px solid #05070C; box-shadow: 0 4px 12px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .45); }
+.pt-marker-courier svg { width: 17px; height: 17px; }
+.pt-marker-halo { position: absolute; inset: -12px; border-radius: 50%; background: color-mix(in srgb, var(--lime, #C3EA5C) 22%, transparent); z-index: -1; animation: pt-halo 2s ease-in-out infinite; }
+@keyframes pt-halo { 50% { transform: scale(1.18); opacity: .55; } }
+/* Pino do destino (mesmo desenho do mapa ilustrado da home) */
+.pt-marker-pin { width: 38px; height: 56px; }
+.pt-marker-pin .pt-pin { position: relative; display: block; width: 38px; height: 56px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
+.pt-pin-pulse { position: absolute; left: 50%; bottom: 0; width: 28px; height: 12px; margin: 0 0 -6px -14px; border-radius: 50%; border: 2px solid var(--lime, #C3EA5C); animation: pt-pin-pulse 2.6s ease-out infinite; }
+.pt-pin-pulse.b { animation-delay: 1.3s; }
+@keyframes pt-pin-pulse { from { transform: scale(.4); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pt-marker-halo, .pt-pin-pulse { animation: none; } .pt-pin-pulse { opacity: 0; } }
 .pt-marker-destination { width: 34px; height: 34px; background: #080A10; border: 4.5px solid var(--lime); box-shadow: 0 0 0 8px color-mix(in srgb, var(--lime) 14%, transparent), 0 4px 12px rgba(0, 0, 0, .5); }
 .pt-marker-destination i { width: 12px; height: 12px; border-radius: 50%; background: var(--lime); }
 .pt-marker-store { width: 36px; height: 36px; background: var(--yellow); color: #1A1405; border: 3px solid #080A10; box-shadow: 0 4px 12px rgba(0, 0, 0, .5); }
 .pt-marker-store svg { width: 17px; height: 17px; }
-.pt-map { background: #0E1118; }
+.pt-map { background: #0C0F16; }
 .pt-map .maplibregl-ctrl-group { background: rgba(8, 10, 16, .88); border: 1px solid var(--line); border-radius: 14px; box-shadow: none; overflow: hidden; }
 .pt-map .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
 .pt-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(1.4); opacity: .85; }
 .pt-map .maplibregl-ctrl-attrib { background: rgba(8, 10, 16, .7); color: var(--faint); }
 .pt-map .maplibregl-ctrl-attrib a { color: var(--subtle); }
 .pt-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.pt-map .mapboxgl-ctrl-group { background: rgba(8, 10, 16, .88); border: 1px solid var(--line); border-radius: 14px; box-shadow: none; overflow: hidden; }
+.pt-map .mapboxgl-ctrl-group button + button { border-top-color: var(--line); }
+.pt-map .mapboxgl-ctrl-group button .mapboxgl-ctrl-icon { filter: invert(1) brightness(1.4); opacity: .85; }
+.pt-map .mapboxgl-ctrl-attrib { background: rgba(8, 10, 16, .7); color: var(--faint); }
+.pt-map .mapboxgl-ctrl-attrib a { color: var(--subtle); }
 
 /* Páginas públicas (entrar, entregador, cliente) */
 .pt-narrow { max-width: 560px; margin: 0 auto; padding: 16px 12px 48px; display: grid; gap: 12px; }
