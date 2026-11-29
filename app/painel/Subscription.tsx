@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { CreditCard, QrCode, Copy } from "lucide-react";
 import { api, brl } from "../components/client";
 import PixQr from "../components/PixQr";
@@ -34,6 +34,9 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmSwitch, setConfirmSwitch] = useState(false);
+  const [pixCancel,setPixCancel] = useState<"cancel"|"card"|null>(null);
+  const pixVersion=useRef(0);
+  const cancellingPix=useRef(false);
   const [extra, setExtra] = useState(0);
   const [menu, setMenu] = useState(false);
   const [method,setMethod] = useState<"card"|"pix">("card");
@@ -43,7 +46,7 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
     const b = await api<Billing>("/api/painel/billing");
     setData(b);
     if (b.canManage === false) return b;
-    if (b.billingMethod==="pix") setMethod("pix");
+    if (b.billingMethod==="pix" && (b.pix && ["creating","pending"].includes(b.pix.status) || b.access.reason==="paid")) setMethod("pix");
     setPix(old=>old?.id===b.pix?.id && old?.status===b.pix?.status && old?.code ? old : b.pix);
     const open=b.pix && ["creating","pending"].includes(b.pix.status)?b.pix:null;
     setExtra(open?.extraCouriers??b.plan.extraCouriers);
@@ -73,7 +76,9 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
   }, [load, onChange]);
 
   const verifyPix = useCallback(async () => {
+    const version=pixVersion.current;
     const r=await api<{pix:Pix|null}>("/api/painel/billing/pix",{body:{action:"verify"}});
+    if(version!==pixVersion.current || cancellingPix.current) return r.pix;
     setPix(r.pix);
     if (r.pix?.status==="approved") { await load(); setNotice("Pix confirmado. Seu acesso foi liberado!"); onChange?.(); }
     return r.pix;
@@ -81,10 +86,28 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
   useEffect(()=>{
     if (!pix || pix.status!=="pending" || !pix.hasPayment) return;
     let running=false;
-    const poll=async()=>{if(running||document.visibilityState!=="visible")return;running=true;try{await verifyPix();}catch{}finally{running=false;}};
+    const poll=async()=>{if(running||cancellingPix.current||document.visibilityState!=="visible")return;running=true;try{await verifyPix();}catch{}finally{running=false;}};
     void poll(); const timer=setInterval(poll,8000);
     return ()=>clearInterval(timer);
   },[pix?.id,pix?.status,pix?.hasPayment,verifyPix]);
+  async function cancelPix() {
+    if(!pix || !pixCancel || cancellingPix.current) return;
+    const destination=pixCancel;
+    cancellingPix.current=true; pixVersion.current++;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const r=await api<{pix:Pix}>("/api/painel/billing/pix",{body:{action:"cancel",invoice_id:pix.id}});
+      if(!["cancelled","rejected"].includes(r.pix.status)) throw new Error("Cancelamento ainda não confirmado.");
+      setPix(r.pix); setPixCancel(null);
+      await load();
+      setMethod(destination==="card"?"card":"pix");
+      setNotice(destination==="card"?"Pix cancelado. Você já pode escolher o cartão de crédito.":"Pix cancelado. Você pode gerar outra cobrança quando quiser.");
+      onChange?.();
+    } catch(err) {
+      setError((err as Error).message);
+      await load().catch(()=>{});
+    } finally { cancellingPix.current=false; setBusy(false); }
+  }
   async function subscribe(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const form=new FormData(ev.currentTarget);
@@ -176,8 +199,8 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
       </tbody></table></div>
       <div className="pt-field"><span>Forma de pagamento</span></div>
       <div className="pt-billing-methods" role="group" aria-label="Forma de pagamento">
-        <button type="button" className="pt-choice" aria-pressed={method==="card"} disabled={busy||pixOpen} onClick={()=>{setMethod("card");setConfirmSwitch(false);}}><CreditCard size={19}/> Cartão de crédito</button>
-        <button type="button" className="pt-choice" aria-pressed={method==="pix"} disabled={busy} onClick={()=>{setMethod("pix");setConfirmSwitch(false);}}><QrCode size={19}/> Pix</button>
+        <button type="button" className="pt-choice" aria-pressed={method==="card"} disabled={busy} onClick={()=>{if(pixOpen){setPixCancel("card");return;}setMethod("card");setConfirmSwitch(false);}}><CreditCard size={19}/> Cartão de crédito</button>
+        <button type="button" className="pt-choice" aria-pressed={method==="pix"} disabled={busy} onClick={()=>{setMethod("pix");setConfirmSwitch(false);setPixCancel(null);}}><QrCode size={19}/> Pix</button>
       </div>
       {cardOpen && !active && <p className="pt-notice">{method==="pix" ? "Existe uma assinatura por cartão pendente. Ao confirmar a troca, o Pitou verifica e cancela essa cobrança antes de gerar o Pix." : "Verifique ou cancele a assinatura por cartão pendente antes de gerar outra cobrança."}</p>}
       <label className="pt-field"><span>{method==="pix"?"E-mail do pagador":"E-mail da sua conta Mercado Pago"}</span>
@@ -192,6 +215,19 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
         {pix.code && <><input className="pt-input" readOnly value={pix.code} aria-label="Pix Copia e Cola" onFocus={e=>e.currentTarget.select()}/><button type="button" className="pt-btn pt-btn-light" onClick={async()=>{try{await navigator.clipboard.writeText(pix.code!);setNotice("Código Pix copiado.");}catch{setError("Selecione e copie o código no campo acima.");}}}><Copy size={16}/> Copiar código Pix</button></>}
         <p className="pt-small pt-muted">Aguardando confirmação automática do Mercado Pago.</p>
       </div>}
+      {pixOpen && method==="pix" && <div className="pt-stack">
+        {pixCancel ? <div className="pt-notice pt-stack" role="status">
+          <b>{pixCancel==="card"?"Cancelar Pix e trocar para cartão?":"Cancelar esta cobrança Pix?"}</b>
+          <span className="pt-small">O Pitou verificará o cancelamento no Mercado Pago. Se o Pix já tiver sido pago, a troca será bloqueada.</span>
+          <div className="pt-row">
+            <button type="button" className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={cancelPix}>{busy?"Cancelando…":"Confirmar cancelamento"}</button>
+            <button type="button" className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={()=>setPixCancel(null)}>Voltar</button>
+          </div>
+        </div> : <div className="pt-row">
+          <button type="button" className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={()=>setPixCancel("card")}><CreditCard size={16}/> Usar cartão de crédito</button>
+          <button type="button" className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={()=>setPixCancel("cancel")}>Cancelar transação Pix</button>
+        </div>}
+      </div>}
       {data.paymentsMode === "test" && <p className="pt-small pt-muted">Pagamento em modo de teste: use os dados de teste do Mercado Pago. Nenhuma cobrança real é feita.</p>}
       {!data.paymentsConfigured && <p className="pt-error">O pagamento ainda não foi configurado no servidor. Fale com a equipe Pitou.</p>}
       {method==="pix" && cardOpen && confirmSwitch && <div className="pt-notice pt-stack" role="status">
@@ -205,7 +241,8 @@ export default function Subscription({ blocked = false, onChange }: { blocked?: 
 
     <div className="pt-row">
       {(sub.exists || pixOpen) && <button type="button" className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={verify}>Já paguei, verificar</button>}
-      {cardOpen && !confirmCancel && <button type="button" className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={() => setConfirmCancel(true)}>Cancelar assinatura</button>}
+      {cardOpen && !confirmCancel && <button type="button" className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={() => setConfirmCancel(true)}>{active?"Cancelar assinatura":"Cancelar cobrança por cartão"}</button>}
+      {cardOpen && !active && method==="card" && <button type="button" className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={()=>{setMethod("pix");setConfirmSwitch(false);}}><QrCode size={16}/> Usar Pix</button>}
       {cardOpen && confirmCancel && <>
         <span className="pt-small">Cancelar a cobrança mensal? Você usa até o fim do mês pago.</span>
         <button type="button" className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={cancel}>Sim, cancelar</button>
