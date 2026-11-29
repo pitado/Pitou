@@ -95,6 +95,6 @@ export default async function MenuPage({ params }: { params: Promise<{ slug: str
         </div>
       </div>
     </header>
-    <MenuView products={products} whatsapp={e.phone} name={e.name} />
+    <MenuView products={products} whatsapp={e.phone} name={e.name} slug={(await params).slug} />
   </main>;
 }

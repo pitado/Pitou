@@ -22,11 +22,14 @@ mostra sugestões de clientes já atendidos.
 O carrinho do `/m/<slug>` pede nome, endereço e observação antes de abrir o WhatsApp (e lembra os dados no
 celular do cliente). A mensagem sai no formato com rótulos, então colar no painel preenche 100% dos campos.
 
-## 3. Pedido do cardápio entra sozinho no painel (próximo passo, sem Meta)
+## 3. Pedido do cardápio cai direto no painel (pronto)
 
-O cardápio grava o pedido como **Aguardando confirmação** no painel e abre o WhatsApp só para o cliente avisar.
-O estabelecimento confirma com um toque. Precisa de uma migração pequena (novo status) e proteção contra spam
-(limite por IP/telefone). Custo externo: zero.
+O carrinho do `/m/<slug>` envia o pedido para `POST /api/cardapio/<slug>/pedido`. Ele entra no painel como
+**Pedidos do cardápio aguardando confirmação** (tabela `menu_orders`, migração 008), com alerta sonoro se o alerta
+estiver ligado. **Aceitar** abre o Novo pedido já preenchido e, ao criar, o pedido normal nasce com número, cashback e
+entregador; **Recusar** tira da fila e oferece avisar o cliente no WhatsApp. O preço vem sempre do cardápio, e há
+limite por IP (5 em 10 min), por telefone (3 pendentes) e por loja (100 pendentes no dia). Depois de enviar, o cliente
+pode avisar a loja pelo WhatsApp com o código do pedido. Teste: `scripts/e2e-pedidos-cardapio.mjs`.
 
 ## 4. WhatsApp Cloud API oficial (automático de verdade)
 
