@@ -2,7 +2,7 @@ import { db } from "../../../../../lib/db";
 import { fail, ok, readJson, text } from "../../../../../lib/http";
 import { withAccount } from "../../../../../lib/panel";
 import { MercadoPagoError, monthlyAmount, publicBase, mercadoPagoConfigured } from "../../../../../lib/billing";
-import { createPixPayment, getPixPayment, latestPix, publicPix, syncPix, type PixInvoice } from "../../../../../lib/pix";
+import { cancelPixPayment, createPixPayment, getPixPayment, latestPix, matchesPix, publicPix, syncPix, type PixInvoice } from "../../../../../lib/pix";
 import { pricing } from "../../../../pricing";
 
 export const runtime = "nodejs";
@@ -11,10 +11,39 @@ export async function POST(req: Request) {
     if (user.role!=="owner") return fail("Só o dono da conta pode gerenciar pagamentos.",403);
     const body=await readJson(req), eid=establishment.id, sql=db();
     let i=await latestPix(eid);
+    if (body.action==="cancel") {
+      // O ID precisa ser o Pix exibido ao dono, nunca uma cobrança mais nova.
+      if (!i || body.invoice_id!==i.id) return fail("A cobrança mudou. Atualize o painel antes de cancelar.",409);
+      if (i.status==="cancelled" || i.status==="rejected") return ok({pix:publicPix(i)});
+      if (i.status==="approved" || i.status==="refunded" || i.applied_at) return fail("Este pagamento já foi processado e não pode ser cancelado por aqui.",409);
+      if (!i.provider_id) return fail("O Pix ainda está em criação. Repita a geração com os mesmos dados e aguarde a confirmação antes de cancelar.",409);
+      const providerId=i.provider_id;
+      try {
+        let payment=await getPixPayment(providerId);
+        if (!matchesPix(i,payment)) return fail("Não foi possível confirmar a identidade da cobrança.",409);
+        if (["pending","in_process"].includes(payment.status)) {
+          try { await cancelPixPayment(providerId); }
+          catch (err) { if (!(err instanceof MercadoPagoError)) throw err; }
+          // Não confia só no PUT: consulta novamente para confirmar o estado final.
+          payment=await getPixPayment(providerId);
+        }
+        if (!matchesPix(i,payment)) return fail("Não foi possível confirmar a identidade da cobrança.",409);
+        const updated=await syncPix(payment);
+        if (!updated || updated.id!==i.id) return fail("Não foi possível confirmar o cancelamento.",502);
+        if (["cancelled","rejected"].includes(updated.status) && ["cancelled","rejected"].includes(payment.status))
+          return ok({pix:publicPix(updated)});
+        if (updated.status==="approved") return fail("O Pix já foi pago. Nenhuma outra cobrança será gerada.",409);
+        return fail("O Mercado Pago ainda não confirmou o cancelamento. Aguarde ou tente novamente.",409);
+      } catch (err) {
+        if (err instanceof MercadoPagoError) return fail("Não foi possível confirmar o cancelamento no Mercado Pago.",502);
+        throw err;
+      }
+    }
     if (body.action==="verify") {
       if (!i) return ok({pix:null});
       if (!i.provider_id) return ok({pix:publicPix(i)});
       const p=await getPixPayment(i.provider_id);
+      if (!matchesPix(i,p)) return fail("Não foi possível confirmar a identidade da cobrança.",409);
       const updated=await syncPix(p);
       return ok({pix:publicPix(updated||i,p)});
     }
@@ -63,5 +92,5 @@ export async function POST(req: Request) {
       }
       return fail("Não foi possível confirmar a criação do Pix. Tente novamente com os mesmos dados.",503);
     }
-  },{allowUnpaid:true});
+  },{allowUnpaid:true,permission:"owner"});
 }

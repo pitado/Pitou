@@ -26,6 +26,7 @@ export async function GET(_req: Request, { params }: Context) {
       sql.query(
         `SELECT id,number,customer_name,customer_phone,destination,destination_latitude,destination_longitude,notes,status,customer_ready,
            total_amount::float8 AS total_amount,cashback_used::float8 AS cashback_used,created_at,
+           payment_method,change_for::float8 AS change_for,delivery_fee::float8 AS delivery_fee,
            greatest(0,$2-(SELECT count(*)::int FROM delivery_updates du WHERE du.order_id=orders.id AND du.status='code_failed')) AS code_attempts_left
          FROM orders WHERE courier_id=$1 AND status IN ('preparing','on_route','arrived') AND demo_session_id IS NULL
          ORDER BY created_at LIMIT 50`, [courier.id, MAX_CODE_ATTEMPTS]),
@@ -79,6 +80,7 @@ export async function POST(req: Request, { params }: Context) {
          SELECT id,$1,$2,$3,$4,true,now() FROM orders WHERE courier_id=$1 AND status IN ('on_route','arrived')
          ON CONFLICT(order_id) DO UPDATE SET courier_id=excluded.courier_id,latitude=excluded.latitude,longitude=excluded.longitude,
            accuracy_m=excluded.accuracy_m,is_sharing=true,recorded_at=now()`, [courier.id, lat, lng, accuracy]);
+      await sql.query("UPDATE couriers SET last_latitude=$2,last_longitude=$3,last_seen_at=now() WHERE id=$1", [courier.id, lat, lng]);
       return ok({ ok: true });
     }
     if (body.action === "stop") {

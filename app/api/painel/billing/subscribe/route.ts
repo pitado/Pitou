@@ -57,5 +57,5 @@ export async function POST(req: Request) {
       }
       throw err;
     }
-  }, { allowUnpaid: true });
+  }, { allowUnpaid: true, permission: "owner" });
 }

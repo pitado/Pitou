@@ -9,7 +9,7 @@ const MAX_PRODUCTS = 300;
 
 /** Diz ao painel se a leitura por foto/PDF está disponível. */
 export async function GET(req: Request) {
-  return withAccount(req, async () => ok({ ai: menuAiEnabled(), maxFiles: MAX_FILES, maxFileBytes: MAX_FILE_BYTES }));
+  return withAccount(req, async () => ok({ ai: menuAiEnabled(), maxFiles: MAX_FILES, maxFileBytes: MAX_FILE_BYTES }), { permission: "manage" });
 }
 
 /**
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
       if (err instanceof MenuAiError) return fail(err.message, 502);
       throw err;
     }
-  });
+  }, { permission: "manage" });
 }
 
 /**
@@ -116,5 +116,5 @@ export async function PUT(req: Request) {
     const r = rows[0] as { inserted: number; updated: number; matched: number; fresh: number; free: number };
     if (r.fresh > r.free) return fail(`O cardápio tem espaço para mais ${r.free} produtos (limite de ${MAX_PRODUCTS}). Desmarque alguns itens.`, 409);
     return ok({ inserted: r.inserted, updated: r.updated, skipped: r.matched - r.updated });
-  });
+  }, { permission: "manage" });
 }

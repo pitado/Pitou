@@ -24,7 +24,7 @@ export async function PATCH(req: Request, { params }: Context) {
        WHERE id=$7 AND establishment_id=$8 RETURNING id`,
       [f.name, f.description, f.category, f.price, f.photo, f.available, id, establishment.id]);
     return rows.length ? ok({ ok: true }) : fail("Produto não encontrado", 404);
-  });
+  }, { permission: "manage" });
 }
 
 export async function DELETE(req: Request, { params }: Context) {
@@ -33,5 +33,5 @@ export async function DELETE(req: Request, { params }: Context) {
     if (!validUuid(id)) return fail("Produto inválido");
     const rows = await db().query("DELETE FROM menu_products WHERE id=$1 AND establishment_id=$2 RETURNING id", [id, establishment.id]);
     return rows.length ? ok({ ok: true }) : fail("Produto não encontrado", 404);
-  });
+  }, { permission: "manage" });
 }
