@@ -529,7 +529,9 @@
 /* Formas de pagamento no padrão de escolhas do painel. */
 .pt-billing-methods { display: flex; gap: 8px; flex-wrap: wrap; }
 .pt-billing-methods .pt-choice { min-height: 46px; }
-.pt-pix-payment img { display: block; margin: 0 auto; max-width: 100%; height: auto; border: 10px solid white; border-radius: 12px; background: white; }
+.pt-pix-qr { display: grid; justify-items: center; gap: 10px; }
+.pt-pix-qr-frame { width: min(100%, 288px); aspect-ratio: 1; background: white; border: 1px solid var(--line); border-radius: 22px; padding: 10px; box-sizing: border-box; box-shadow: 0 10px 32px rgba(0,0,0,.16); display: grid; place-items: center; }
+.pt-pix-qr-frame :is(svg,img) { display: block; width: 100%; height: auto; max-width: 100%; }
 
 /* Conta e plano: escolha do tipo de acesso, faturas e seções */
 .pt-role-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
