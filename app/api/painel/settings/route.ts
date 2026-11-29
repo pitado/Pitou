@@ -90,7 +90,7 @@ export async function PATCH(req: Request) {
     }
     args.push(eid);
     const planChange="extra_couriers" in body || "menu_enabled" in body;
-    const changed=await sql.query(`UPDATE establishments SET ${sets.join(",")},updated_at=now() WHERE id=${args.length}
+    const changed=await sql.query(`UPDATE establishments SET ${sets.join(",")},updated_at=now() WHERE id=$${args.length}
       ${planChange?"AND NOT (coalesce(billing_method,'')='pix' AND (coalesce(paid_until>now(),false) OR coalesce(subscription_status,'')='pix_pending'))":""} RETURNING id`, args);
     if(!changed.length) return fail("O plano pago por Pix só pode ser alterado na próxima mensalidade.",409);
     if ("extra_couriers" in body || "menu_enabled" in body) return ok({ ok: true, billing: await syncAmount(eid) });
