@@ -14,4 +14,4 @@ const rank: Record<Role, number> = { staff: 1, manager: 2, owner: 3 };
 const needed: Record<Permission, number> = { orders: 1, manage: 2, owner: 3 };
 
 export const asRole = (v: unknown): Role => v === "owner" || v === "manager" ? v : "staff";
-export const can = (role: unknown, permission: Permission) => rank[asRole(role)] >= needed[permission];
+export const can = (role: unknown, permission: Permission) => (role === "owner" || role === "manager" || role === "staff") && rank[role] >= needed[permission];

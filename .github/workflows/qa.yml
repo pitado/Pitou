@@ -29,6 +29,9 @@ jobs:
         run: npm run typecheck
       - name: Compilar Next.js
         run: npm run build
+      - name: Validar compilação OpenNext para Cloudflare
+        if: github.event_name == 'pull_request'
+        run: npx opennextjs-cloudflare build
       - name: SEO das páginas públicas e dos guias (HTML gerado)
         run: |
           npx next start -p 3000 &
