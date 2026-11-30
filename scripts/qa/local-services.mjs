@@ -88,3 +88,12 @@ http.createServer(async(req,res)=>{
   res.end();
  }catch(e){return send(res,500,{type:"error",error:{type:"api_error",message:e.message}})}
 }).listen(4446,"127.0.0.1");
+
+const resetEmails=[];
+http.createServer(async(req,res)=>{
+  try{
+    if(req.url==="/__test/emails")return send(res,200,resetEmails);
+    if(req.method!=="POST"||req.url!=="/emails"||req.headers.authorization!=="Bearer qa-local-email-only")return send(res,401,{error:"invalid"});
+    const b=await body(req);resetEmails.push(b);return send(res,200,{id:randomUUID()});
+  }catch(e){return send(res,500,{error:e.message})}
+}).listen(4447,"127.0.0.1");
