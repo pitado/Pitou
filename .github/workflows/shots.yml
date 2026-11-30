@@ -19,7 +19,7 @@ jobs:
       - run: mkdir -p shots && node scripts/shots/day.mjs
       - name: Salvar prints no branch
         run: |
-          rm -rf prints-ci && mkdir prints-ci && cp shots/*.png prints-ci/
+          rm -rf prints-ci && mkdir prints-ci && cp shots/*.png shots/*.json prints-ci/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add prints-ci && git commit -m "prints do mapa [skip ci]" && git push

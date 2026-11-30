@@ -34,6 +34,8 @@ await p.close();
 p = await page();
 await p.goto(BASE + "/dev-map", { waitUntil: "load", timeout: 120000 }); await settle(p);
 await p.screenshot({ path: `${OUT}/3-painel-frota.png` });
+const roads = await p.evaluate(() => window.__roads || []);
+(await import("node:fs")).writeFileSync(`${OUT}/roads.json`, JSON.stringify(roads));
 await p.close();
 
 p = await page({ width: 1440, height: 900 });
