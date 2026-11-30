@@ -67,7 +67,11 @@ console.log("QA local services ready");
 http.createServer(async(req,res)=>{
  try{
   if(req.method!=="POST"||!req.url.startsWith("/v1/messages"))return send(res,404,{message:"unknown"});
-  if(req.headers["x-api-key"]!=="qa-local-ai-only")return send(res,401,{type:"error",error:{type:"authentication_error",message:"QA key required"}});
+  const validKey=req.headers["x-api-key"]==="qa-local-ai-only"||req.headers.authorization==="Bearer qa-local-ai-only";
+  if(!validKey){
+   console.error("QA AI authentication mismatch", {hasApiKey:Boolean(req.headers["x-api-key"]),hasAuthorization:Boolean(req.headers.authorization)});
+   return send(res,401,{type:"error",error:{type:"authentication_error",message:"QA key required"}});
+  }
   const b=await body(req);
   if(!b.stream)return send(res,400,{type:"error",error:{type:"invalid_request_error",message:"Expected streaming request"}});
   const items={items:[{name:"QA Pizza",price:29.9,category:"Pizzas",description:"Item de teste"},{name:"QA Suco",price:null,category:"Bebidas",description:""}]};
