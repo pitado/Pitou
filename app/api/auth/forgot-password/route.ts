@@ -2,6 +2,7 @@ import { db } from "../../../../lib/db";
 import { ok, fail, readJson, text } from "../../../../lib/http";
 import { originAllowed, randomToken, sha256 } from "../../../../lib/security";
 import { runtimeEnv } from "../../../../lib/runtime-env";
+import { passwordResetEmail } from "../../../../lib/password-reset-email";
 
 export const runtime = "nodejs";
 const message = "Se houver uma conta com esse e-mail, você receberá um link para redefinir a senha.";
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
           method: "POST", headers: { Authorization: "Bearer "+key, "Content-Type":"application/json" },
           body: JSON.stringify({ from, to:[email], subject:"Redefina sua senha no Pitou",
             text:"Você solicitou a recuperação de senha do Pitou. Acesse "+link+" em até 30 minutos. Se não solicitou, ignore esta mensagem.",
-            html:'<div style="font-family:Arial,sans-serif;color:#111"><h1>Redefina sua senha</h1><p>Você solicitou a recuperação de senha no Pitou.</p><p><a href="'+link+'" style="background:#bde958;color:#111;padding:14px 20px;border-radius:12px;display:inline-block;text-decoration:none">Criar nova senha</a></p><p>O link expira em 30 minutos. Se não solicitou, ignore este e-mail.</p></div>' }),
+            html: passwordResetEmail(link) }),
           signal: AbortSignal.timeout(10000),
         });
         if (!res.ok) throw new Error("email delivery rejected");
