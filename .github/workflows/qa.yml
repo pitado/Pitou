@@ -23,10 +23,17 @@ jobs:
         run: node --experimental-strip-types scripts/test-cashback.mjs
       - name: Leitura de pedidos do WhatsApp
         run: npm run test:pedidos-whatsapp
+      - name: Conteúdo dos guias (tamanhos, links, imagens)
+        run: npm run test:guias
       - name: Verificar TypeScript
         run: npm run typecheck
       - name: Compilar Next.js
         run: npm run build
+      - name: SEO das páginas públicas e dos guias (HTML gerado)
+        run: |
+          npx next start -p 3000 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/robots.txt && break; sleep 1; done
+          TEST_BASE_URL=http://localhost:3000 npm run test:seo
 
   smoke:
     name: Teste real do Worker e Neon

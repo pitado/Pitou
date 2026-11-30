@@ -4,6 +4,7 @@ import CityMap from "./components/CityMap";
 import Art from "./components/Art";
 import PitouLogo from "./components/PitouLogo";
 import PriceSimulator from "./PriceSimulator";
+import SiteFooter from "./components/SiteFooter";
 import { pricing } from "./pricing";
 import "./landing.css";
 import { jsonLd, siteDescription, siteName, siteTitle, siteUrl } from "../lib/seo";
@@ -277,7 +278,7 @@ export default function Home() {
             <ul className="lp-checks">
               {["Cada pedido tem um código próprio de 4 dígitos", "O código aparece só na tela do cliente", "O entregador digita na hora de entregar, e o painel mostra a entrega verificada"].map(item => <li key={item}><Check size={16} aria-hidden="true" />{item}</li>)}
             </ul>
-            <div className="lp-code" aria-label="Exemplo de código: 4 8 2 7">{["4", "8", "2", "7"].map((d, i) => <span key={i} aria-hidden="true">{d}</span>)}</div>
+            <div className="lp-code" role="img" aria-label="Exemplo de código: 4 8 2 7">{["4", "8", "2", "7"].map((d, i) => <span key={i} aria-hidden="true">{d}</span>)}</div>
             <p className="lp-secure-note"><ShieldCheck size={15} aria-hidden="true" /> O Pitou nunca pede esse código por mensagem ou ligação.</p>
           </div>
           <div className="lp-secure-phones" aria-hidden="true">
@@ -368,14 +369,6 @@ export default function Home() {
       </section>
     </main>
 
-    <footer className="lp-wrap lp-footer">
-      <div className="lp-footer-brand">
-        <PitouLogo size={34} />
-        <p>Gestão e acompanhamento de entregas para o seu estabelecimento.</p>
-      </div>
-      <nav aria-label="Produto"><b>Produto</b><a href="#como-funciona">Como funciona</a><a href="#recursos">Recursos</a><a href="#seguranca">Segurança</a><a href="#precos">Preços</a></nav>
-      <nav aria-label="Conta"><b>Conta</b><a href="/entrar">Entrar</a><a href="/entrar?criar">Criar conta</a><a href="/demo">Demonstração</a></nav>
-      <div className="lp-footer-bottom"><span>© {new Date().getFullYear()} Pitou</span><span>pitou.com.br</span></div>
-    </footer>
+    <SiteFooter inicio="" />
   </div>;
 }
