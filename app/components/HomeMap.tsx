@@ -14,19 +14,25 @@ import { FREE_STYLE, loadMaplibre } from "./maplibre";
 import { PIN_SVG, addRouteLayers, paintPitou } from "./LiveMap";
 import { collapseAttribution, headingDeg, motoSvg } from "./mapMarkers";
 
-// Trajeto da demonstração (Maringá), o mesmo da /demo.
+// Trajeto por uma rua real de Maringá (geometria do OpenStreetMap), terminando na porta do cliente.
 const PATH: [number, number][] = [
-  [-51.93566, -23.42690], [-51.93502, -23.42635], [-51.93420, -23.42575], [-51.93347, -23.42513],
-  [-51.93272, -23.42458], [-51.93205, -23.42396], [-51.93125, -23.42340], [-51.93054, -23.42281],
-  [-51.92980, -23.42218], [-51.92915, -23.42154], [-51.92850, -23.42083], [-51.92776, -23.42018],
+  [-51.925743, -23.423243], [-51.92754, -23.422618], [-51.928269, -23.422338], [-51.92916, -23.422121],
+  [-51.9296, -23.422042], [-51.930136, -23.421978], [-51.93086, -23.421969],
 ];
 const END = PATH[PATH.length - 1];
 const ROUTE_BEARING = headingDeg({ lng: PATH[0][0], lat: PATH[0][1] }, { lng: END[0], lat: END[1] });
 
-function pointAt(t: number): [number, number] {
-  const f = Math.min(Math.max(t, 0), 1) * (PATH.length - 1), i = Math.min(Math.floor(f), PATH.length - 2), k = f - i;
-  return [PATH[i][0] + (PATH[i + 1][0] - PATH[i][0]) * k, PATH[i][1] + (PATH[i + 1][1] - PATH[i][1]) * k];
+// Posição ao longo da rota pela distância percorrida (0 = início, 1 = porta do cliente).
+const SEG = PATH.slice(1).map((p, i) => Math.hypot((p[0] - PATH[i][0]) * Math.cos(23.4 * Math.PI / 180), p[1] - PATH[i][1]));
+const TOTAL = SEG.reduce((a, b) => a + b, 0);
+function locate(t: number) {
+  let d = Math.min(Math.max(t, 0), 1) * TOTAL, i = 0;
+  while (i < SEG.length - 1 && d > SEG[i]) { d -= SEG[i]; i++; }
+  const k = SEG[i] ? Math.min(d / SEG[i], 1) : 0;
+  return { i, p: [PATH[i][0] + (PATH[i + 1][0] - PATH[i][0]) * k, PATH[i][1] + (PATH[i + 1][1] - PATH[i][1]) * k] as [number, number] };
 }
+const pointAt = (t: number) => locate(t).p;
+const segHeading = (i: number) => headingDeg({ lng: PATH[i][0], lat: PATH[i][1] }, { lng: PATH[i + 1][0], lat: PATH[i + 1][1] });
 
 function label(text: string, tone: "dark" | "lime") {
   const el = document.createElement("span");
@@ -35,7 +41,7 @@ function label(text: string, tone: "dark" | "lime") {
   return el;
 }
 
-export default function HomeMap({ centerLabel = "Você", dotLabel, start = .83, end = .975 }: {
+export default function HomeMap({ centerLabel = "Você", dotLabel, start = .62, end = .975 }: {
   centerLabel?: string; dotLabel: string; start?: number; end?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -82,11 +88,16 @@ export default function HomeMap({ centerLabel = "Você", dotLabel, start = .83, 
         moto.className = "pt-moto-marker";
         moto.innerHTML = `<span class="pt-marker-halo"></span><div class="pt-moto-rot">${motoSvg()}</div>`;
         // A rotação da moto é em relação à tela: desconta a rotação do mapa.
-        moto.style.setProperty("--heading", `${headingDeg({ lng: PATH[0][0], lat: PATH[0][1] }, { lng: END[0], lat: END[1] }) - map.getBearing()}deg`);
+        const bearing = map.getBearing();
+        const place = (t: number) => {
+          const { i, p } = locate(t);
+          moto.style.setProperty("--heading", `${segHeading(i) - bearing}deg`);
+          motoMarker.setLngLat(p); tag.setLngLat(p);
+        };
         const motoMarker: Marker = new lib.Marker({ element: moto, anchor: "center" }).setLngLat(pointAt(start)).addTo(map);
         const tag = new lib.Marker({ element: label(dotLabel, "lime"), anchor: "top", offset: [0, 26] }).setLngLat(pointAt(start)).addTo(map);
         const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (reduce) { motoMarker.setLngLat(pointAt(end)); tag.setLngLat(pointAt(end)); }
+        if (reduce) place(end);
         else {
           // Vai do início ao fim em 9 s, para um pouco perto do cliente e recomeça.
           const cycle = 11000, travel = 9000;
@@ -94,8 +105,7 @@ export default function HomeMap({ centerLabel = "Você", dotLabel, start = .83, 
           const tick = (now: number) => {
             if (onScreen) {
               const ms = (now - t0) % cycle, k = Math.min(ms / travel, 1), e = 1 - (1 - k) * (1 - k);
-              const p = pointAt(start + (end - start) * e);
-              motoMarker.setLngLat(p); tag.setLngLat(p);
+              place(start + (end - start) * e);
             }
             raf = requestAnimationFrame(tick);
           };
