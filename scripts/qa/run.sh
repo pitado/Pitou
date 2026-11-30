@@ -22,6 +22,7 @@ run navegador node scripts/qa/browser.mjs
 run jornadas node scripts/qa/journeys.mjs
 run seguranca node --experimental-strip-types scripts/qa/security-regression.mjs
 run concorrencia node scripts/qa/concurrency.mjs
+run navegacao node --experimental-strip-types scripts/qa/navigation.mjs
 run smoke npm run test:smoke
 run seo npm run test:seo
 exit "$failed"

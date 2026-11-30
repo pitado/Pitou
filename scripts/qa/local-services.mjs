@@ -63,3 +63,28 @@ http.createServer(async(req,res)=>{
  }catch(e){return send(res,500,{message:e.message})}
 }).listen(4445,"127.0.0.1");
 console.log("QA local services ready");
+
+http.createServer(async(req,res)=>{
+ try{
+  if(req.method!=="POST"||!req.url.startsWith("/v1/messages"))return send(res,404,{message:"unknown"});
+  const validKey=req.headers["x-api-key"]==="qa-local-ai-only"||req.headers.authorization==="Bearer qa-local-ai-only";
+  if(!validKey){
+   console.error("QA AI authentication mismatch", {hasApiKey:Boolean(req.headers["x-api-key"]),hasAuthorization:Boolean(req.headers.authorization)});
+   return send(res,401,{type:"error",error:{type:"authentication_error",message:"QA key required"}});
+  }
+  const b=await body(req);
+  if(!b.stream)return send(res,400,{type:"error",error:{type:"invalid_request_error",message:"Expected streaming request"}});
+  const items={items:[{name:"QA Pizza",price:29.9,category:"Pizzas",description:"Item de teste"},{name:"QA Suco",price:null,category:"Bebidas",description:""}]};
+  const events=[
+   {type:"message_start",message:{id:"msg_qa_local",type:"message",role:"assistant",model:b.model,content:[],stop_reason:null,stop_sequence:null,usage:{input_tokens:20,output_tokens:0}}},
+   {type:"content_block_start",index:0,content_block:{type:"text",text:""}},
+   {type:"content_block_delta",index:0,delta:{type:"text_delta",text:JSON.stringify(items)}},
+   {type:"content_block_stop",index:0},
+   {type:"message_delta",delta:{stop_reason:"end_turn",stop_sequence:null},usage:{output_tokens:40}},
+   {type:"message_stop"}
+  ];
+  res.writeHead(200,{"content-type":"text/event-stream","cache-control":"no-cache"});
+  for(const e of events)res.write("event: "+e.type+"\ndata: "+JSON.stringify(e)+"\n\n");
+  res.end();
+ }catch(e){return send(res,500,{type:"error",error:{type:"api_error",message:e.message}})}
+}).listen(4446,"127.0.0.1");

@@ -41,6 +41,9 @@ jobs:
       E2E_ADMIN_EMAIL: qa-admin@pitou.test
       PITOU_TRIAL_DAYS: '7'
       NEXT_TELEMETRY_DISABLED: '1'
+      ANTHROPIC_API_KEY: qa-local-ai-only
+      ANTHROPIC_BASE_URL: http://127.0.0.1:4446
+      E2E_REQUIRE_AI: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
