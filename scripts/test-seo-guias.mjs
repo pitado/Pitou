@@ -64,7 +64,7 @@ async function paginaPublica(path, { tituloEsperado, descricao, tipoOg, schemas 
 }
 
 await check("prévia PNG do Pitou e do acompanhamento", async () => {
-  for (const [path, file] of [["/", "og-pitou-v2.png"], ["/demo?view=customer&pedido=1042", "og-pitou-v2.png"], ["/acompanhar/invalid", "og-acompanhar-v2.png"]]) {
+  for (const [path, file] of [["/", "og-pitou-v3.png"], ["/demo?view=customer&pedido=1042", "og-pitou-v3.png"], ["/acompanhar/invalid", "og-pitou-v3.png"]]) {
     const r = await get(path);
     assert.equal(r.status, 200);
     assert.equal(meta(r.body,"property","og:image"),site+"/"+file);
