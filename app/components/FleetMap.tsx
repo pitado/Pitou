@@ -5,17 +5,17 @@ import type { Map as LibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { loadMapEngine } from "./maplibre";
+import { collapseAttribution, motoSvg, moveMoto, storeSvg } from "./mapMarkers";
 import { paintPitou } from "./LiveMap";
 
 type Point = { lat: number; lng: number };
 export type FleetCourier = { id: string; name: string; point: Point; state: "route" | "free" | "stale"; detail?: string };
 export type FleetStop = { id: string; label: string; point: Point; late?: boolean };
-type Props = { couriers: FleetCourier[]; stops?: FleetStop[]; store?: Point | null; height?: number; emptyText?: string; onSelect?: (id: string) => void };
+type Props = { couriers: FleetCourier[]; stops?: FleetStop[]; store?: Point | null; height?: number; emptyText?: string; onSelect?: (id: string) => void; logo?: string | null };
 
-const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || "").join("");
 
 /** Mapa da operação: todos os entregadores com posição recente, os destinos em andamento e a loja. */
-export default function FleetMap({ couriers, stops = [], store, height, emptyText, onSelect }: Props) {
+export default function FleetMap({ couriers, stops = [], store, height, emptyText, onSelect, logo }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
   const markers = useRef(new Map<string, Marker>());
@@ -39,7 +39,9 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
       });
       instance.addControl(new lib.AttributionControl({ compact: true }), "bottom-left");
       instance.addControl(new lib.NavigationControl({ showCompass: false }), "bottom-right");
-      instance.on("load", () => paintPitou(instance));
+      instance.dragRotate.disable();
+      instance.touchZoomRotate.disableRotation();
+      instance.on("load", () => { paintPitou(instance); if (box.current) collapseAttribution(box.current); });
       map.current = instance;
       setReady(true);
     })();
@@ -58,8 +60,8 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
       const wanted = new Map<string, { point: Point; make: () => HTMLElement; update: (el: HTMLElement) => void }>();
       if (store) wanted.set("store", {
         point: store,
-        make: () => { const el = document.createElement("div"); el.className = "pt-marker pt-marker-store"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "Estabelecimento");
-          el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg>'; return el; },
+        make: () => { const el = document.createElement("div"); el.className = "pt-store-marker"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "Estabelecimento");
+          el.innerHTML = storeSvg(logo); return el; },
         update: () => {},
       });
       for (const s of stops) wanted.set("s:" + s.id, {
@@ -70,12 +72,16 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
       for (const c of couriers) wanted.set("c:" + c.id, {
         point: c.point,
         make: () => { const el = document.createElement("button"); el.type = "button"; el.addEventListener("click", () => select.current?.(c.id)); return el; },
-        update: el => { el.className = "pt-fleet-courier " + c.state; el.innerHTML = `<b>${initials(c.name)}</b><span>${c.name.replace(/[<>&]/g, "")}</span>`; el.title = c.detail ? `${c.name}: ${c.detail}` : c.name; el.setAttribute("aria-label", el.title); },
+        update: el => {
+          const tone = c.state === "free" ? "#7FD3FF" : c.state === "stale" ? "#9AA3B5" : "var(--lime, #C3EA5C)";
+          const key = c.state + "|" + c.name + "|" + (logo || "");
+          if (el.dataset.key !== key) { el.dataset.key = key; el.className = "pt-fleet-moto " + c.state; el.innerHTML = `<div class="pt-moto-rot">${motoSvg(tone, logo)}</div><span>${c.name.replace(/[<>&]/g, "")}</span>`; } el.title = c.detail ? `${c.name}: ${c.detail}` : c.name; el.setAttribute("aria-label", el.title); },
       });
       for (const [key, m] of markers.current) if (!wanted.has(key)) { m.remove(); markers.current.delete(key); }
       for (const [key, w] of wanted) {
         let m = markers.current.get(key);
-        if (!m) { m = new lib.Marker({ element: w.make(), anchor: "center" }).setLngLat([w.point.lng, w.point.lat]).addTo(instance); markers.current.set(key, m); }
+        if (!m) { m = new lib.Marker({ element: w.make(), anchor: key === "store" ? "bottom" : "center" }).setLngLat([w.point.lng, w.point.lat]).addTo(instance); markers.current.set(key, m); }
+        else if (key.startsWith("c:")) moveMoto(m, m.getElement(), w.point);
         else m.setLngLat([w.point.lng, w.point.lat]);
         w.update(m.getElement());
       }
@@ -92,10 +98,11 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
       }
     })();
     return () => { cancelled = true; };
-  }, [ready, couriers, stops, store]);
+  }, [ready, couriers, stops, store, logo]);
 
   return <div className="pt-map" style={height ? { height } : undefined}>
     <div ref={box} className="pt-map-canvas" />
+    {hasPoint && <img className="pt-map-brand" src="/brand/pitou-logo-horizontal.svg" alt="" aria-hidden="true" />}
     {!hasPoint && <div className="pt-map-empty">{emptyText || "Nenhuma posição para mostrar ainda."}</div>}
   </div>;
 }

@@ -5,6 +5,7 @@ import type { GeoJSONSource, Map as LibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { loadMapEngine } from "./maplibre";
+import { collapseAttribution, headingDeg, motoSvg, moveMoto, storeSvg } from "./mapMarkers";
 
 type Point = { lat: number; lng: number };
 type Props = {
@@ -15,24 +16,21 @@ type Props = {
   routeToken?: string | null;
   emptyText?: string;
   height?: number;
+  /** Logo do estabelecimento (aba Sua marca): vai no pino da loja e no baú da moto. */
+  logo?: string | null;
 };
 type Route = { minutes: number; distanceKm: number; points: [number, number][] };
 
-const icons = {
-  courier: '<circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>',
-  store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20v3a2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0Z"/>',
-};
-
 // Marcadores no estilo do mapa ilustrado da home (CityMap): o destino é um pino limão com
 // pulso no chão; o entregador é um círculo limão com halo e seta.
-function markerElement(kind: "courier" | "destination" | "store", label: string) {
+function markerElement(kind: "courier" | "destination" | "store", label: string, logo?: string | null) {
   const el = document.createElement("div");
   el.setAttribute("role", "img");
   el.setAttribute("aria-label", label);
-  el.className = kind === "destination" ? "pt-marker-pin" : "pt-marker pt-marker-" + kind;
+  el.className = kind === "destination" ? "pt-marker-pin" : kind === "courier" ? "pt-moto-marker" : "pt-store-marker";
   el.innerHTML = kind === "destination" ? PIN_SVG
-    : kind === "courier" ? '<span class="pt-marker-halo"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L19 20 L12 16 L5 20 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
-    : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[kind]}</svg>`;
+    : kind === "courier" ? `<span class="pt-marker-halo"></span><div class="pt-moto-rot">${motoSvg(undefined, logo)}</div>`
+    : storeSvg(logo);
   return el;
 }
 
@@ -80,7 +78,9 @@ export function paintPitou(map: LibreMap) {
     } else if (layer.type === "symbol") {
       const road = /road|highway|street|transportation/.test(name);
       set(id, "text-color", /water/.test(name) ? c.labelWater : c.label);
-      set(id, "text-opacity", road ? .7 : .85);
+      // Nomes de bairro e cidade mais discretos, para a rota e a moto aparecerem primeiro.
+      const place = /place|settlement|subdivision|neighbo|suburb|district/.test(name);
+      set(id, "text-opacity", road ? .7 : place ? .4 : .8);
       set(id, "text-halo-color", c.halo);
       set(id, "text-halo-width", 1.4);
       set(id, "icon-opacity", .5);
@@ -114,7 +114,7 @@ export function addRouteLayers(map: LibreMap, sourceId: string, lime: string) {
   map.addLayer({ id: sourceId + "-dots", type: "line", source: sourceId, paint: { "line-color": "#0B1208", "line-width": 2.5, "line-opacity": .4, "line-dasharray": [0, 4] }, layout: round });
 }
 
-export default function LiveMap({ courier, destination, store, routeToken, emptyText, height }: Props) {
+export default function LiveMap({ courier, destination, store, routeToken, emptyText, height, logo }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
   const markers = useRef<Partial<Record<"courier" | "destination" | "store", Marker>>>({});
@@ -144,7 +144,11 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
       });
       instance.addControl(new lib.AttributionControl({ compact: true }), "bottom-left");
       instance.addControl(new lib.NavigationControl({ showCompass: false }), "bottom-right");
+      // Norte sempre para cima: a moto gira, o mapa não.
+      instance.dragRotate.disable();
+      instance.touchZoomRotate.disableRotation();
       instance.on("load", () => {
+        if (box.current) collapseAttribution(box.current);
         paintPitou(instance);
         instance.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         addRouteLayers(instance, "route", (box.current && getComputedStyle(box.current).getPropertyValue("--lime").trim()) || "#C3EA5C");
@@ -171,10 +175,16 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
         const p = entries[kind];
         const existing = markers.current[kind];
         if (!p) { existing?.remove(); delete markers.current[kind]; continue; }
-        if (existing) existing.setLngLat([p.lng, p.lat]);
+        if (existing) {
+          if (kind === "courier") moveMoto(existing, existing.getElement(), p);
+          else existing.setLngLat([p.lng, p.lat]);
+        }
         else {
           const label = kind === "courier" ? "Entregador" : kind === "destination" ? "Destino" : "Estabelecimento";
-          markers.current[kind] = new lib.Marker({ element: markerElement(kind, label), anchor: kind === "destination" ? "bottom" : "center" }).setLngLat([p.lng, p.lat]).addTo(instance);
+          const el = markerElement(kind, label, logo);
+          // Antes do primeiro movimento, a moto aponta para o destino.
+          if (kind === "courier" && destination) el.style.setProperty("--heading", `${headingDeg(p, destination)}deg`);
+          markers.current[kind] = new lib.Marker({ element: el, anchor: kind === "courier" ? "center" : "bottom" }).setLngLat([p.lng, p.lat]).addTo(instance);
         }
       }
       const pts = [courier, destination, store].filter(Boolean) as Point[];
@@ -216,6 +226,7 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
 
   return <div className="pt-map" style={height ? { height } : undefined}>
     <div ref={box} className="pt-map-canvas" />
+    {hasPoint && <img className="pt-map-brand" src="/brand/pitou-logo-horizontal.svg" alt="" aria-hidden="true" />}
     {!hasPoint && <div className="pt-map-empty">{emptyText || "Aguardando localização"}</div>}
     {route && <div className="pt-map-overlay">
       <span className="pt-map-chip">Chega em ~{route.minutes} min</span>
