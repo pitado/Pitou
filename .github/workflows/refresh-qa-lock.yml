@@ -26,4 +26,5 @@ jobs:
           git add package-lock.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "chore: regenerate Next.js 16 dependency lockfile"
+          git pull --rebase origin qa/security-hardening
           git push origin HEAD:qa/security-hardening
