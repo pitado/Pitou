@@ -1,0 +1,39 @@
+/* Marcadores dos mapas reais (moto, pino, loja, marca). Importado pelos componentes de mapa. */
+.pt-marker-halo { position: absolute; inset: -12px; border-radius: 50%; background: color-mix(in srgb, var(--lime, #C3EA5C) 22%, transparent); z-index: -1; animation: pt-halo 2s ease-in-out infinite; }
+@keyframes pt-halo { 50% { transform: scale(1.18); opacity: .55; } }
+/* Pino do destino (mesmo desenho do mapa ilustrado da home) */
+.pt-marker-pin { width: 38px; height: 56px; }
+.pt-marker-pin .pt-pin { position: relative; display: block; width: 38px; height: 56px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
+.pt-pin-pulse { position: absolute; left: 50%; bottom: 0; width: 28px; height: 12px; margin: 0 0 -6px -14px; border-radius: 50%; border: 2px solid var(--lime, #C3EA5C); animation: pt-pin-pulse 2.6s ease-out infinite; }
+.pt-pin-pulse.b { animation-delay: 1.3s; }
+@keyframes pt-pin-pulse { from { transform: scale(.4); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pt-marker-halo, .pt-pin-pulse { animation: none; } .pt-pin-pulse { opacity: 0; } }
+/* Moto do Pitou nos mapas: vista de cima, gira para a direção do movimento (--heading) */
+.pt-moto-marker { width: 48px; height: 60px; display: grid; place-items: center; cursor: default; }
+.pt-moto-marker .pt-marker-halo { inset: 4px -2px; }
+.pt-moto-rot { width: 48px; height: 60px; transform: rotate(var(--heading, 0deg)); transition: transform .6s ease; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
+.pt-moto { display: block; width: 100%; height: 100%; overflow: visible; }
+.pt-fleet-moto { display: grid; justify-items: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; font: 700 11px/1 var(--p-body); }
+.pt-fleet-moto .pt-moto-rot { width: 38px; height: 48px; }
+.pt-fleet-moto span { padding: 4px 8px; border-radius: 99px; background: rgba(8, 10, 16, .9); color: #F3F5FA; border: 1px solid rgba(255, 255, 255, .14); white-space: nowrap; }
+.pt-fleet-moto.stale { opacity: .75; }
+.pt-store-marker { width: 40px; height: 47px; }
+.pt-store-marker .pt-store { display: block; width: 100%; height: 100%; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45)); }
+.pt-map-brand { position: absolute; top: 12px; right: 12px; height: 18px; width: auto; opacity: .8; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); }
+.pt-map-overlay ~ .pt-map-brand, .pt-map:has(.pt-map-overlay) .pt-map-brand { top: auto; bottom: 16px; right: auto; left: 50%; transform: translateX(-50%); }
+@media (prefers-reduced-motion: reduce) { .pt-moto-rot { transition: none; } }
+
+/* Mapa real da página inicial */
+.pt-home-map { position: relative; width: 100%; aspect-ratio: 460 / 320; border-radius: 24px; overflow: hidden; background: #0C0F16; isolation: isolate; }
+.pt-home-map .pt-home-map-fallback { position: absolute; inset: 0; transition: opacity .6s ease; }
+.pt-home-map .pt-home-map-canvas { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; }
+.pt-home-map.is-loaded .pt-home-map-canvas { opacity: 1; }
+.pt-home-map.is-loaded .pt-home-map-fallback { opacity: 0; }
+.pt-home-map::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), inset 0 0 40px rgba(5, 7, 12, .55); pointer-events: none; z-index: 2; }
+.pt-home-map .pt-moto-marker, .pt-home-map .pt-moto-rot { width: 34px; height: 42px; }
+.pt-home-map .pt-marker-pin, .pt-home-map .pt-marker-pin .pt-pin { width: 28px; height: 41px; }
+.pt-home-map-label { padding: 4px 9px; border-radius: 99px; background: rgba(8, 10, 16, .94); color: #F3F5FA; border: 1px solid rgba(255, 255, 255, .14); font: 700 11px/1 var(--p-body, system-ui); white-space: nowrap; box-shadow: 0 3px 8px rgba(0, 0, 0, .4); }
+.pt-home-map-label.lime { background: #C3EA5C; color: #0B1208; border-color: #05070C; }
+.pt-home-map .maplibregl-ctrl-attrib { background: rgba(8, 10, 16, .7); color: #8A94AD; font-size: 9px; }
+.pt-home-map .maplibregl-ctrl-attrib a { color: #8A94AD; }
+.pt-home-map .maplibregl-ctrl-attrib-button { filter: invert(1); transform: scale(.8); }

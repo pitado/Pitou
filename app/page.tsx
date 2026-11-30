@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ArrowRight, Check, Gift, Link2, MapPin, MessageCircle, Phone, Plus, ShieldCheck } from "lucide-react";
-import CityMap from "./components/CityMap";
+import HomeMap from "./components/HomeMap";
 import Art from "./components/Art";
 import PitouLogo from "./components/PitouLogo";
 import PriceSimulator from "./PriceSimulator";
@@ -286,14 +286,14 @@ export default function Home() {
               <div className="lp-phone-top"><PitouLogo size={20} /><span className="lp-chip-dot">Pedido #1042</span></div>
               <b className="lp-secure-title">Lucas chegou</b>
               <small className="lp-secure-sub">Está a menos de 30 m de você.</small>
-              <CityMap id="cm-cliente" dotLabel="Lucas" />
+              <HomeMap dotLabel="Lucas" />
               <div className="lp-secure-card"><small>Seu código de entrega</small><div className="lp-code lp-code-sm">{["4", "8", "2", "7"].map((d, i) => <span key={i}>{d}</span>)}</div></div>
             </div>
             <div className="lp-phone lp-phone-compact lp-secure-second">
               <div className="lp-phone-top"><PitouLogo size={20} /><span className="lp-chip-dot">Ao vivo</span></div>
               <div className="lp-progress"><span>No destino <em>#1042</em></span><small>Etapa 3 de 4</small></div>
               <b className="lp-secure-title">Menos de 30 m</b>
-              <CityMap id="cm-entregador" centerLabel="Ana" dotLabel="Você" />
+              <HomeMap centerLabel="Ana" dotLabel="Você" start={.3} end={.97} />
               <div className="lp-secure-card lp-secure-card-soft"><small>Código de entrega</small><div className="lp-code lp-code-sm lp-code-light">{["4", "8", "2", "7"].map((d, i) => <span key={i}>{d}</span>)}</div></div>
               <div className="lp-phone-cta lp-phone-cta-center"><Check size={14} strokeWidth={3} /> Concluir entrega</div>
             </div>
