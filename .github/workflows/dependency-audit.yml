@@ -20,7 +20,10 @@ jobs:
       - name: Audit production dependency lockfile
         run: |
           mkdir -p qa-results
-          npm audit --omit=dev --audit-level=high --json >qa-results/dependency-audit.json
+          status=0
+          npm audit --omit=dev --audit-level=high --json >qa-results/dependency-audit.json || status=$?
+          node --input-type=module -e 'import fs from "node:fs"; const r=JSON.parse(fs.readFileSync("qa-results/dependency-audit.json","utf8")); console.log(JSON.stringify(r.metadata?.vulnerabilities ?? r.error ?? {},null,2)); for(const [name,v] of Object.entries(r.vulnerabilities??{})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}));'
+          exit "$status"
       - name: Save audit report
         if: always()
         uses: actions/upload-artifact@v4
