@@ -1,0 +1,30 @@
+name: Pitou Dependency Audit
+on:
+  pull_request:
+  push:
+    branches: [main, 'qa/security-hardening']
+  workflow_dispatch:
+  schedule:
+    - cron: '15 10 * * 1'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit production dependency lockfile
+        run: |
+          mkdir -p qa-results
+          npm audit --omit=dev --audit-level=high --json >qa-results/dependency-audit.json
+      - name: Save audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: qa-results/dependency-audit.json
+          retention-days: 14
