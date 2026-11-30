@@ -37,10 +37,15 @@ function measure(path: string) {
     lastPath = path;
     tag("set", fields);
     tag("event", "page_view", fields);
+    if (path === "/demo") tag("event", "view_demo", fields);
   }
 }
 export function trackAccountEvent(event: "login" | "sign_up") {
-  if (started && preference() === "granted") tag("event", event, { method: "email" });
+  if (!started || preference() !== "granted") return;
+  return new Promise<void>(resolve => {
+    const timer = window.setTimeout(resolve, 350);
+    tag("event", event, { method: "email", event_callback: () => { window.clearTimeout(timer); resolve(); } });
+  });
 }
 export default function PitouAnalytics() {
   const path = usePathname();
