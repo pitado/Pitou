@@ -1,0 +1,87 @@
+name: Pitou Full QA
+on:
+  pull_request:
+  push:
+    branches: [main, 'qa/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: full-qa-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  full-qa:
+    name: Full QA (isolated)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa
+          POSTGRES_DB: pitou_qa
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U qa -d pitou_qa"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://qa:qa@localhost:5432/pitou_qa
+      E2E_PSQL_URL: postgresql://qa:qa@localhost:5432/pitou_qa
+      NEON_LOCAL_ENDPOINT: http://127.0.0.1:4444/sql
+      E2E_BASE_URL: http://localhost:3000
+      TEST_BASE_URL: http://localhost:3000
+      E2E_MP_URL: http://127.0.0.1:4445
+      MERCADOPAGO_API_URL: http://127.0.0.1:4445
+      MERCADOPAGO_ACCESS_TOKEN: TEST-fake-token
+      MERCADOPAGO_WEBHOOK_SECRET: qa-local-only
+      E2E_WEBHOOK_SECRET: qa-local-only
+      PITOU_PUBLIC_URL: http://localhost:3000
+      PITOU_ADMIN_EMAILS: qa-admin@pitou.test
+      E2E_ADMIN_EMAIL: qa-admin@pitou.test
+      PITOU_TRIAL_DAYS: '7'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Static checks and unit tests
+        run: |
+          npm run typecheck
+          node --experimental-strip-types scripts/test-cashback.mjs
+          npm run test:pedidos-whatsapp
+          npm run test:guias
+      - name: Build
+        run: npm run build
+      - name: Install QA-only dependencies
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund pg@8.16.3 playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Create disposable schema
+        run: |
+          psql "$E2E_PSQL_URL" -v ON_ERROR_STOP=1 -f db/000_base.sql
+          for f in db/migrations/*.sql; do psql "$E2E_PSQL_URL" -v ON_ERROR_STOP=1 -f "$f"; done
+      - name: Start local services and app
+        run: |
+          mkdir -p qa-results
+          node scripts/qa/local-services.mjs >qa-results/services.log 2>&1 &
+          npx next start -p 3000 >qa-results/app.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/health && curl -fsS http://127.0.0.1:4445/__test/calls >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat qa-results/*.log
+          exit 1
+      - name: Run integration suites and browser checks
+        run: bash scripts/qa/run.sh
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pitou-full-qa
+          path: qa-results/
+          if-no-files-found: ignore
+          retention-days: 7
