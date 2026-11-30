@@ -18,11 +18,6 @@ export const latestPix = async (eid: string) => {
 };
 export const getPixPayment = (id: string) => mp<PixPayment>("/v1/payments/" + encodeURIComponent(id));
 export const cancelPixPayment = (id: string) => mp<PixPayment>("/v1/payments/" + encodeURIComponent(id), { method:"PUT", body:{status:"cancelled"} });
-export function matchesPix(i: PixInvoice, p: PixPayment) {
-  return p.external_reference==="pitou_pix:"+i.id && /^\d+$/.test(String(p.id)) &&
-    (!i.provider_id || i.provider_id===String(p.id)) && p.payment_method_id==="pix" && p.currency_id==="BRL" &&
-    Math.round(Number(p.transaction_amount)*100)===Math.round(Number(i.amount)*100);
-}
 export function createPixPayment(i: PixInvoice, document: string, notificationUrl: string) {
   return mp<PixPayment>("/v1/payments", { idempotencyKey: i.id, body: {
     transaction_amount: Number(i.amount), description: "Mensalidade Pitou", payment_method_id: "pix",
