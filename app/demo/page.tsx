@@ -734,8 +734,9 @@ export default function DemoPage() {
       </div>}
       {view === "customer" && <>
         {order.status !== "delivered" && codeReleased(order) && <CustomerEncontro order={order} />}
-        {order.status === "on_route" && !codeReleased(order) && <div className="trip-code-locked"><Lock size={22} aria-hidden="true" />
-          <span><b>Código de entrega</b>Liberado quando {order.courier} estiver chegando. Ele garante que o pedido é entregue a você.</span></div>}
+        {order.status === "on_route" && !codeReleased(order) && <div className="trip-code-locked">
+          <span><b><Lock size={18} aria-hidden="true" /> Código de entrega</b>Liberado quando {order.courier} estiver chegando. Ele garante que o pedido é entregue a você.</span>
+          <Art name="codigo" className="trip-code-art" label={false} /></div>}
         <div className="trip-customer-grid">
           <section className="trip-hero trip-customer-hero">
             <div className="trip-hero-copy">

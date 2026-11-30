@@ -120,6 +120,7 @@ export default function Tracking({ token }: { token: string }) {
     {order.status === "on_route" && <div className="pt-code-locked">
       <span className="pt-code-icon"><Lock size={17} aria-hidden="true" /></span>
       <span><b>Código de entrega</b><small>Liberado na chegada. Você diz o código ao entregador para receber.</small></span>
+      <Art name="codigo" className="pt-code-art" label={false} />
     </div>}
     {order.status === "delivered" && order.code_verified && <div className="pt-code-note pt-code-ok">
       <span className="pt-code-icon"><ShieldCheck size={18} aria-hidden="true" /></span>
