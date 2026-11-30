@@ -1,6 +1,8 @@
 import { db } from "./db";
 import { mp } from "./billing";
 import { validUuid } from "./security";
+import { matchesPix } from "./pix-identity";
+export { matchesPix } from "./pix-identity";
 
 export type PixInvoice = {
   id: string; establishment_id: string; amount: string | number; extra_couriers: number;
