@@ -72,11 +72,13 @@ await step("Recusa arquivo que não é foto nem PDF", async () => {
   assert.equal((await owner("/api/painel/menu/import", { body: { files: many } })).status, 400);
 });
 const ai = (await owner("/api/painel/menu/import")).data.ai;
+if (process.env.E2E_REQUIRE_AI === "1") await step("IA deve estar habilitada no ambiente isolado", async () => assert.equal(ai, true));
 if (ai) await step("Lê foto por IA e normaliza o resultado", async () => {
   const r = await owner("/api/painel/menu/import", { body: { files: [{ media_type: "image/png", data: PNG }] } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.source, "ia");
   assert.ok(r.data.items.length > 0);
+  if (process.env.E2E_REQUIRE_AI === "1") assert.deepEqual(r.data.items.map(i => [i.name, i.price]), [["QA Pizza", 29.9], ["QA Suco", null]]);
   for (const i of r.data.items) assert.ok(typeof i.name === "string" && (i.price === null || typeof i.price === "number"));
 });
 else console.log("SKIP leitura por IA (servidor sem ANTHROPIC_API_KEY)");
