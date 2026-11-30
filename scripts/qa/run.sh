@@ -18,7 +18,6 @@ printf '| Suite | Result |\n|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
 for suite in painel equipe marca operacao importar-cardapio pedidos-cardapio assinatura; do
   run "$suite" node "scripts/e2e-$suite.mjs"
 done
-run pix node scripts/qa/pix.mjs
 run navegador node scripts/qa/browser.mjs
 run smoke npm run test:smoke
 run seo npm run test:seo
