@@ -5,6 +5,7 @@ const brl = (v: number) => brlFormat.format(v);
 export const paymentLabel: Record<string, string> = { pix: "Pix", dinheiro: "Dinheiro", cartao: "Cartão na entrega", pago: "Já pago" };
 /** Quanto cobrar do cliente na porta: produtos − cashback + taxa de entrega. "Já pago" não cobra nada. */
 export function amountToCharge(o: { total_amount: number | null; cashback_used?: number | null; delivery_fee?: number | null; payment_method?: string | null }) {
+  if (o.payment_method === "pago") return 0;
   if (o.total_amount == null && o.delivery_fee == null) return null;
   const value = Math.max(0, (o.total_amount || 0) - (o.cashback_used || 0)) + (o.delivery_fee || 0);
   return Math.round(value * 100) / 100;
