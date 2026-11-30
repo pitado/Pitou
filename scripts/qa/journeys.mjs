@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {chromium,webkit,devices} from "playwright";
-const base=process.env.E2E_BASE_URL;
-assert.equal(base,"http://localhost:3000");
+assert.equal(process.env.E2E_BASE_URL,"http://localhost:3000");
+const base="https://localhost:3443";
 let failed=0;
 for(const [name,engine,options] of [["desktop",chromium,{viewport:{width:1440,height:900}}],["iphone",webkit,devices["iPhone 13"]]]){
  const browser=await engine.launch();
- const owner=await browser.newContext(options),customer=await browser.newContext(options),courier=await browser.newContext(options);
+ const contextOptions={...options,ignoreHTTPSErrors:true};
+ const owner=await browser.newContext(contextOptions),customer=await browser.newContext(contextOptions),courier=await browser.newContext(contextOptions);
  const shop=await owner.newPage(),client=await customer.newPage(),rider=await courier.newPage();
  let stage="signup";
  const stamp=randomUUID().slice(0,8),email="journey+"+stamp+"@pitou.test",password="QA-local-password";
  const request=async(path,data,method="POST")=>{
   const r=await shop.evaluate(async ({path,data,method})=>{
-    const res=await fetch(path,{method,credentials:"same-origin",headers:data===undefined?{}:{"Content-Type":"application/json"},body:data===undefined?undefined:JSON.stringify(data)});
+    const res=await fetch(path,{method,cache:"no-store",credentials:"same-origin",headers:data===undefined?{}:{"Content-Type":"application/json"},body:data===undefined?undefined:JSON.stringify(data)});
     return {status:res.status,ok:res.ok,data:await res.json()};
   },{path,data,method});
   assert.ok(r.ok,path+" "+r.status+" "+JSON.stringify(r.data));return r.data;
