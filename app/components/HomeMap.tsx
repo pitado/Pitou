@@ -69,10 +69,14 @@ export default function HomeMap({ centerLabel = "Você", dotLabel, start = .12, 
         map = new lib.Map({
           container: box.current, style: FREE_STYLE, interactive: false, attributionControl: false,
           // Norte para cima, como no app do cliente: a rota inteira cabe no quadro.
-          center: pointAt(.5), zoom: 15.6, pitch: 35, bearing: 0,
+          center: pointAt(.5), zoom: 15, pitch: 35, bearing: 0,
         });
       } catch { return; /* sem WebGL: fica o mapa ilustrado */ }
       map.addControl(new lib.AttributionControl({ compact: true }), "bottom-right");
+      // Enquadra o trecho que a moto percorre, seja qual for o tamanho do celular na tela.
+      const bounds = new lib.LngLatBounds();
+      for (let k = 0; k <= 20; k++) bounds.extend(pointAt(start + (1 - start) * k / 20));
+      map.fitBounds(bounds, { padding: { top: 56, bottom: 34, left: 28, right: 28 }, pitch: 35, duration: 0, maxZoom: 17 });
       map.on("load", () => {
         if (!map || !box.current) return;
         paintPitou(map);
