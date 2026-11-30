@@ -15,8 +15,18 @@ export function pitouP(cx: number, cy: number, size: number, color: string) {
   return `<g transform="translate(${cx - 312 * s} ${cy - 134 * s}) scale(${s})"><path d="${P_PATH}" fill="none" stroke="${color}" stroke-width="100" stroke-linecap="round" stroke-linejoin="round"/><circle cx="440" r="66" fill="${color}"/></g>`;
 }
 
-/** Moto vista de cima, apontando para cima. `tone` é a cor do baú (limão em rota, azul livre, cinza sem sinal). */
-export function motoSvg(tone = "var(--lime, #C3EA5C)") {
+/** Só aceita logo servida pelo próprio Pitou ou por https, já escapada para atributo. */
+export function safeLogo(url?: string | null) {
+  if (!url || !(url.startsWith("/") || url.startsWith("https://"))) return null;
+  return url.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+let clipSeq = 0;
+
+/** Moto vista de cima, apontando para cima. `tone` é a cor do baú (limão em rota, azul livre, cinza sem sinal).
+ *  Com `logo`, a logo do estabelecimento vai estampada no baú; sem ela, o "P" do Pitou. */
+export function motoSvg(tone = "var(--lime, #C3EA5C)", logo?: string | null) {
+  const src = safeLogo(logo), clip = "pt-moto-clip-" + (++clipSeq);
   return `<svg class="pt-moto" viewBox="-24 -30 48 60" aria-hidden="true">
     <ellipse cx="2" cy="3" rx="13" ry="25" fill="#000" opacity=".35"/>
     <rect x="-3.6" y="-27" width="7.2" height="12" rx="3.6" fill="#05070C"/>
@@ -29,17 +39,18 @@ export function motoSvg(tone = "var(--lime, #C3EA5C)") {
     <circle cy="-6" r="6.2" fill="${tone}" stroke="#05070C" stroke-width="2"/>
     <path d="M-3.6 -9 A4.6 4.6 0 0 1 3.6 -9" fill="none" stroke="#05070C" stroke-width="2.2" stroke-linecap="round"/>
     <rect x="-10" y="6" width="20" height="17" rx="4" fill="${tone}" stroke="#05070C" stroke-width="2.2"/>
-    ${pitouP(0, 14.5, 12, "#05070C")}
+    ${src ? `<clipPath id="${clip}"><rect x="-7" y="8.5" width="14" height="12" rx="2.5"/></clipPath><rect x="-7" y="8.5" width="14" height="12" rx="2.5" fill="#fff"/><image href="${src}" x="-7" y="8.5" width="14" height="12" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>` : pitouP(0, 14.5, 12, "#05070C")}
   </svg>`;
 }
 
-/** Loja/estabelecimento com a marca Pitou. */
-export function storeSvg() {
+/** Loja/estabelecimento: a logo dele, ou o "P" do Pitou se ainda não tiver logo. */
+export function storeSvg(logo?: string | null) {
+  const src = safeLogo(logo), clip = "pt-store-clip-" + (++clipSeq);
   return `<svg class="pt-store" viewBox="0 0 44 52" aria-hidden="true">
     <ellipse cx="22" cy="49" rx="9" ry="3" fill="#000" opacity=".45"/>
     <path d="M22 48 L15 38 H29 Z" fill="#05070C"/>
-    <rect x="3" y="3" width="38" height="38" rx="13" fill="#05070C" stroke="var(--lime, #C3EA5C)" stroke-width="2.5"/>
-    ${pitouP(22, 22, 22, "var(--lime, #C3EA5C)")}
+    <rect x="3" y="3" width="38" height="38" rx="13" fill="${src ? "#fff" : "#05070C"}" stroke="var(--lime, #C3EA5C)" stroke-width="2.5"/>
+    ${src ? `<clipPath id="${clip}"><rect x="5.5" y="5.5" width="33" height="33" rx="11"/></clipPath><image href="${src}" x="5.5" y="5.5" width="33" height="33" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>` : pitouP(22, 22, 22, "var(--lime, #C3EA5C)")}
   </svg>`;
 }
 

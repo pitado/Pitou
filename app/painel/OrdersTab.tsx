@@ -407,7 +407,7 @@ function OperationMap({ data, orders, target, now, onOpen }: { data: Overview; o
   const storePoint = toPoint(e.latitude, e.longitude);
   const noPin = orders.filter(o => !toPoint(o.destination_latitude, o.destination_longitude));
   return <div className="pt-opmap">
-    <FleetMap couriers={fleet} stops={stops} store={storePoint} height={520}
+    <FleetMap couriers={fleet} stops={stops} store={storePoint} logo={e.logo_url} height={520}
       emptyText="Quando os entregadores compartilharem o GPS ou os clientes confirmarem a localização, eles aparecem aqui." />
     <aside className="pt-card pt-stack">
       <h3>Na rua agora</h3>
@@ -476,7 +476,7 @@ function OrderDetail({ order: o, data, now, refresh, onRepeat }: { order: Order;
         <div className="pt-between pt-small"><span>{c.level === "late" ? `Atrasado: ${c.minutes - target} min além da meta` : `Pedido feito há ${c.minutes} min`}</span><span className="pt-muted">Meta {target} min</span></div>
         <div className="pt-progress-bar"><i style={{ width: c.pct + "%" }} /></div>
       </div>}
-      {isActive && <LiveMap courier={o.status !== "preparing" ? courierPoint : null} destination={destination} store={storePoint}
+      {isActive && <LiveMap courier={o.status !== "preparing" ? courierPoint : null} destination={destination} store={storePoint} logo={e.logo_url}
         routeToken={o.status !== "preparing" ? o.tracking_token : null}
         emptyText={o.status === "preparing" ? "O mapa aparece quando o entregador sair com o pedido." : "Aguardando o GPS do entregador. Peça para ele abrir o link e tocar em Compartilhar localização."} />}
       {isActive && o.status !== "preparing" && <p className="pt-small pt-muted">

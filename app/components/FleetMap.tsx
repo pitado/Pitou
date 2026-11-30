@@ -11,11 +11,11 @@ import { paintPitou } from "./LiveMap";
 type Point = { lat: number; lng: number };
 export type FleetCourier = { id: string; name: string; point: Point; state: "route" | "free" | "stale"; detail?: string };
 export type FleetStop = { id: string; label: string; point: Point; late?: boolean };
-type Props = { couriers: FleetCourier[]; stops?: FleetStop[]; store?: Point | null; height?: number; emptyText?: string; onSelect?: (id: string) => void };
+type Props = { couriers: FleetCourier[]; stops?: FleetStop[]; store?: Point | null; height?: number; emptyText?: string; onSelect?: (id: string) => void; logo?: string | null };
 
 
 /** Mapa da operação: todos os entregadores com posição recente, os destinos em andamento e a loja. */
-export default function FleetMap({ couriers, stops = [], store, height, emptyText, onSelect }: Props) {
+export default function FleetMap({ couriers, stops = [], store, height, emptyText, onSelect, logo }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
   const markers = useRef(new Map<string, Marker>());
@@ -61,7 +61,7 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
       if (store) wanted.set("store", {
         point: store,
         make: () => { const el = document.createElement("div"); el.className = "pt-store-marker"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "Estabelecimento");
-          el.innerHTML = storeSvg(); return el; },
+          el.innerHTML = storeSvg(logo); return el; },
         update: () => {},
       });
       for (const s of stops) wanted.set("s:" + s.id, {
@@ -74,8 +74,8 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
         make: () => { const el = document.createElement("button"); el.type = "button"; el.addEventListener("click", () => select.current?.(c.id)); return el; },
         update: el => {
           const tone = c.state === "free" ? "#7FD3FF" : c.state === "stale" ? "#9AA3B5" : "var(--lime, #C3EA5C)";
-          const key = c.state + "|" + c.name;
-          if (el.dataset.key !== key) { el.dataset.key = key; el.className = "pt-fleet-moto " + c.state; el.innerHTML = `<div class="pt-moto-rot">${motoSvg(tone)}</div><span>${c.name.replace(/[<>&]/g, "")}</span>`; } el.title = c.detail ? `${c.name}: ${c.detail}` : c.name; el.setAttribute("aria-label", el.title); },
+          const key = c.state + "|" + c.name + "|" + (logo || "");
+          if (el.dataset.key !== key) { el.dataset.key = key; el.className = "pt-fleet-moto " + c.state; el.innerHTML = `<div class="pt-moto-rot">${motoSvg(tone, logo)}</div><span>${c.name.replace(/[<>&]/g, "")}</span>`; } el.title = c.detail ? `${c.name}: ${c.detail}` : c.name; el.setAttribute("aria-label", el.title); },
       });
       for (const [key, m] of markers.current) if (!wanted.has(key)) { m.remove(); markers.current.delete(key); }
       for (const [key, w] of wanted) {
@@ -98,7 +98,7 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
       }
     })();
     return () => { cancelled = true; };
-  }, [ready, couriers, stops, store]);
+  }, [ready, couriers, stops, store, logo]);
 
   return <div className="pt-map" style={height ? { height } : undefined}>
     <div ref={box} className="pt-map-canvas" />

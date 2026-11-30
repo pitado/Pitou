@@ -16,19 +16,21 @@ type Props = {
   routeToken?: string | null;
   emptyText?: string;
   height?: number;
+  /** Logo do estabelecimento (aba Sua marca): vai no pino da loja e no baú da moto. */
+  logo?: string | null;
 };
 type Route = { minutes: number; distanceKm: number; points: [number, number][] };
 
 // Marcadores no estilo do mapa ilustrado da home (CityMap): o destino é um pino limão com
 // pulso no chão; o entregador é um círculo limão com halo e seta.
-function markerElement(kind: "courier" | "destination" | "store", label: string) {
+function markerElement(kind: "courier" | "destination" | "store", label: string, logo?: string | null) {
   const el = document.createElement("div");
   el.setAttribute("role", "img");
   el.setAttribute("aria-label", label);
   el.className = kind === "destination" ? "pt-marker-pin" : kind === "courier" ? "pt-moto-marker" : "pt-store-marker";
   el.innerHTML = kind === "destination" ? PIN_SVG
-    : kind === "courier" ? `<span class="pt-marker-halo"></span><div class="pt-moto-rot">${motoSvg()}</div>`
-    : storeSvg();
+    : kind === "courier" ? `<span class="pt-marker-halo"></span><div class="pt-moto-rot">${motoSvg(undefined, logo)}</div>`
+    : storeSvg(logo);
   return el;
 }
 
@@ -112,7 +114,7 @@ export function addRouteLayers(map: LibreMap, sourceId: string, lime: string) {
   map.addLayer({ id: sourceId + "-dots", type: "line", source: sourceId, paint: { "line-color": "#0B1208", "line-width": 2.5, "line-opacity": .4, "line-dasharray": [0, 4] }, layout: round });
 }
 
-export default function LiveMap({ courier, destination, store, routeToken, emptyText, height }: Props) {
+export default function LiveMap({ courier, destination, store, routeToken, emptyText, height, logo }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
   const markers = useRef<Partial<Record<"courier" | "destination" | "store", Marker>>>({});
@@ -179,7 +181,7 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
         }
         else {
           const label = kind === "courier" ? "Entregador" : kind === "destination" ? "Destino" : "Estabelecimento";
-          const el = markerElement(kind, label);
+          const el = markerElement(kind, label, logo);
           // Antes do primeiro movimento, a moto aponta para o destino.
           if (kind === "courier" && destination) el.style.setProperty("--heading", `${headingDeg(p, destination)}deg`);
           markers.current[kind] = new lib.Marker({ element: el, anchor: kind === "courier" ? "center" : "bottom" }).setLngLat([p.lng, p.lat]).addTo(instance);

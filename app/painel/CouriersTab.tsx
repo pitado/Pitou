@@ -124,7 +124,7 @@ export default function CouriersTab({ data, refresh }: { data: Overview; refresh
         <span>Adicionar 1 vaga de entregador: +{brl(plan.extraCourierPrice)}/mês. Sua mensalidade passa a ser {brl(plan.monthly + plan.extraCourierPrice)}.</span>
         <button className="pt-btn pt-btn-sm" disabled={busy} onClick={addSlot}>Adicionar vaga</button>
       </div>}
-      {showMap && <FleetMap couriers={fleet} store={toPoint(establishment.latitude, establishment.longitude)} height={380}
+      {showMap && <FleetMap couriers={fleet} store={toPoint(establishment.latitude, establishment.longitude)} logo={establishment.logo_url} height={380}
         emptyText="Os entregadores aparecem aqui depois que compartilham o GPS pelo link deles." />}
     </div>
     {link && <LinkCard name={link.name} phoneNumber={link.phone} url={link.url} establishment={establishment.name} onClose={() => setLink(null)} />}
