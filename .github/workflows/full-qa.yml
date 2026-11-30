@@ -12,7 +12,7 @@ concurrency:
 jobs:
   full-qa:
     name: Full QA (isolated)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     services:
       postgres:
