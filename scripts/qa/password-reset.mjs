@@ -16,6 +16,13 @@ assert.equal(known.status,200);assert.deepEqual(await known.json(),await unknown
 const messages=(await emails()).filter(m=>m.to.includes(email));
 assert.equal(messages.length,1);
 const token=messages[0].text.match(/#token=([a-f0-9]{64})/)[1];
+assert.ok(messages[0].html.includes("href=\""+base+"/recuperar-senha#token="+token+"\""));
+assert.ok(messages[0].html.includes("https://www.instagram.com/pitou.com.br/"));
+assert.equal((messages[0].html.match(/p-symbol-v1\.png/g)||[]).length,1);
+for(const asset of ["p-symbol-v1.png","reset-art-v1.png","instagram-v1.png","clock-v1.png"]){
+  assert.ok(messages[0].html.includes("/email/"+asset));
+  const image=await fetch(base+"/email/"+asset);assert.equal(image.status,200);assert.match(image.headers.get("content-type")||"",/image\/png/);
+}
 const repeat=await post("/api/auth/forgot-password",{email});assert.equal(repeat.status,200);
 assert.equal((await emails()).filter(m=>m.to.includes(email)).length,1);
 assert.equal((await post("/api/auth/reset-password",{token,password:"short"})).status,400);
