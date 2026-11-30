@@ -16,6 +16,7 @@ for(const [name,engine,options] of [["desktop",chromium,{viewport:{width:1440,he
    const res=await page.goto(base+route,{waitUntil:"domcontentloaded"});
    assert.ok(res?.ok(),route+" status "+res?.status());
    await page.locator("body").waitFor({state:"visible"});
+   await page.waitForFunction(()=>document.body.innerText.trim().length>30,{},{timeout:15000});
    assert.ok((await page.locator("body").innerText()).trim().length>30,route+" empty");
    await page.screenshot({path:"qa-results/"+name+"-"+label+".png"});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+8),route+" horizontal overflow");
