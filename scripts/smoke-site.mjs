@@ -59,11 +59,12 @@ await check("Neon e endpoint de saúde",async()=>{
   assert.equal(res.body.database,"connected");
  }
 });
-await check("Configuração do mapa não revela a chave",async()=>{
+await check("Configuração do mapa expõe apenas token público",async()=>{
  const res=await request("/api/maps/config");
  assert.equal(res.status,200);
  assert.equal(typeof res.body.mapboxReady,"boolean");
- assert.equal(JSON.stringify(res.body).includes("pk."),false);
+ assert.deepEqual(Object.keys(res.body).sort(),["mapboxReady","publicToken"]);
+ assert.ok(res.body.publicToken === null || (typeof res.body.publicToken === "string" && /^pk\.[A-Za-z0-9_.-]+$/.test(res.body.publicToken)), "token público inválido");
  assert.equal(JSON.stringify(res.body).includes("sk."),false);
  assert.equal(Object.hasOwn(res.body,"access_token"),false);
 });
