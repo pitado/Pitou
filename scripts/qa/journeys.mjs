@@ -11,8 +11,11 @@ for(const [name,engine,options] of [["desktop",chromium,{viewport:{width:1440,he
  let stage="signup";
  const stamp=randomUUID().slice(0,8),email="journey+"+stamp+"@pitou.test",password="QA-local-password";
  const request=async(path,data,method="POST")=>{
-  const r=await owner.request.fetch(base+path,{method,data,headers:{Origin:base}});
-  assert.ok(r.ok(),path+" "+r.status()+" "+await r.text());return r.json();
+  const r=await shop.evaluate(async ({path,data,method})=>{
+    const res=await fetch(path,{method,credentials:"same-origin",headers:data===undefined?{}:{"Content-Type":"application/json"},body:data===undefined?undefined:JSON.stringify(data)});
+    return {status:res.status,ok:res.ok,data:await res.json()};
+  },{path,data,method});
+  assert.ok(r.ok,path+" "+r.status+" "+JSON.stringify(r.data));return r.data;
  };
  try{
   await shop.goto(base+"/entrar");
@@ -53,7 +56,12 @@ for(const [name,engine,options] of [["desktop",chromium,{viewport:{width:1440,he
   await shop.getByRole("button",{name:"Aceitar",exact:true}).click({timeout:20000});
   const dialog=shop.getByRole("dialog");
   await dialog.getByRole("combobox",{name:"Entregador",exact:true}).selectOption(courierId);
-  await dialog.getByRole("button",{name:"Aceitar e criar pedido"}).click();
+  const submit=dialog.getByRole("button",{name:"Aceitar e criar pedido"});
+  await submit.waitFor({state:"visible"});
+  const invalid=await dialog.locator("form").evaluate(form=>Array.from(form.querySelectorAll(":invalid")).map(el=>({name:el.name,message:el.validationMessage})));
+  assert.deepEqual(invalid,[],"invalid order form");
+  const [response]=await Promise.all([shop.waitForResponse(r=>new URL(r.url()).pathname==="/api/painel/orders" && r.request().method()==="POST",{timeout:20000}),submit.click()]);
+  assert.equal(response.status(),201,"order submit: "+await response.text());
   await dialog.waitFor({state:"hidden",timeout:20000});
   const data=await request("/api/painel",undefined,"GET");
   const order=data.orders.find(o=>o.customer_name==="Cliente QA");
@@ -85,7 +93,7 @@ for(const [name,engine,options] of [["desktop",chromium,{viewport:{width:1440,he
   const balance=await request("/api/painel/customers?phone=44991112222",undefined,"GET");
   assert.equal(Number(balance.customer.cashback_balance),8);
   console.log("PASS",name,"cashback after delivery");
- }catch(e){failed++;console.error("FAIL",name,stage,e.message);for(const [p,label] of [[shop,"shop"],[client,"customer"],[rider,"courier"]])await p.screenshot({path:"qa-results/"+name+"-"+label+"-journey-failure.png"}).catch(()=>{})}
+ }catch(e){failed++;console.error("FAIL",name,stage,e.message);for(const p of [shop,client,rider]){const alerts=await p.getByRole("alert").allTextContents().catch(()=>[]);if(alerts.length)console.error("UI alerts:",alerts.join(" | "));}for(const [p,label] of [[shop,"shop"],[client,"customer"],[rider,"courier"]])await p.screenshot({path:"qa-results/"+name+"-"+label+"-journey-failure.png"}).catch(()=>{})}
  finally{await browser.close()}
 }
 process.exitCode=failed?1:0;
