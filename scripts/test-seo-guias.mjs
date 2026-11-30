@@ -63,6 +63,21 @@ async function paginaPublica(path, { tituloEsperado, descricao, tipoOg, schemas 
   return h;
 }
 
+await check("prévia PNG do Pitou e do acompanhamento", async () => {
+  for (const [path, file] of [["/", "og-pitou-v2.png"], ["/demo?view=customer&pedido=1042", "og-pitou-v2.png"], ["/acompanhar/invalid", "og-acompanhar-v2.png"]]) {
+    const r = await get(path);
+    assert.equal(r.status, 200);
+    assert.equal(meta(r.body,"property","og:image"),site+"/"+file);
+    const image = await fetch(base+"/"+file);
+    assert.equal(image.status,200);
+    assert.match(image.headers.get("content-type")||"",/image\/png/);
+    const bytes = Buffer.from(await image.arrayBuffer());
+    assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+    assert.equal(bytes.readUInt32BE(16),1200);
+    assert.equal(bytes.readUInt32BE(20),630);
+  }
+});
+
 await check("índice /guias", async () => {
   const h = await paginaPublica("/guias", {
     tituloEsperado: "Guias para estabelecimentos: delivery e entregas · Pitou",
