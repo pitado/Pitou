@@ -28,7 +28,7 @@ export default function AuthForm({ initialMode }: { initialMode: Mode }) {
     const data = Object.fromEntries(new FormData(e.currentTarget));
     try {
       await api(mode === "login" ? "/api/auth/login" : "/api/auth/signup", { body: data });
-      trackAccountEvent(mode === "login" ? "login" : "sign_up");
+      await trackAccountEvent(mode === "login" ? "login" : "sign_up");
       location.assign("/painel");
     } catch (err) {
       setError((err as Error).message);
