@@ -64,6 +64,7 @@ export default function AuthForm({ initialMode }: { initialMode: Mode }) {
           <label className="pt-field"><span>Senha</span><input name="password" type="password" required minLength={mode === "signup" ? 8 : 1} autoComplete={mode === "login" ? "current-password" : "new-password"} />
             {mode === "signup" && <small className="pt-muted" style={{ fontWeight: 450 }}>Pelo menos 8 caracteres.</small>}
           </label>
+          {mode === "login" && <a href="/recuperar-senha" style={{ alignSelf: "flex-end", fontWeight: 600, textDecoration: "underline", padding: "6px 0" }}>Esqueci minha senha</a>}
           {mode === "signup" && inviteRequired && <label className="pt-field"><span>Código de convite</span><input name="invite" required autoComplete="off" /></label>}
           {error && <p className="pt-error" role="alert">{error}</p>}
           <button className="pt-btn pt-btn-block" disabled={busy}>{busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta"}</button>

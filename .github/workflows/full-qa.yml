@@ -44,6 +44,8 @@ jobs:
       ANTHROPIC_API_KEY: qa-local-ai-only
       ANTHROPIC_BASE_URL: http://127.0.0.1:4446
       E2E_REQUIRE_AI: '1'
+      RESEND_API_KEY: qa-local-email-only
+      PITOU_EMAIL_FROM: QA <qa@pitou.test>
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

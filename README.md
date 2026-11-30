@@ -128,9 +128,13 @@ Para desenvolver sem acesso ao Neon, `NEON_LOCAL_ENDPOINT` aponta o driver para 
 - O GPS do navegador depende de permissão e de a página estar aberta; rastreamento em segundo plano exige app nativo.
 - Links de entregador e de cliente são acessos individuais: não os publique.
 - Fotos e logo entram por link https; ainda não há upload de imagens.
-- Falta recuperação de senha por e-mail e mais de um usuário por estabelecimento.
+- A recuperação de senha por e-mail exige a migração `009_password_reset.sql` e os segredos/configurações abaixo.
 - Recomenda-se política de privacidade (LGPD), limite por IP/WAF e testes com aparelhos reais.
 
 ## Licença
 
 Projeto proprietário. Todos os direitos reservados. Consulte [LICENSE](LICENSE).
+
+## Recuperação de senha
+
+Aplique `db/migrations/009_password_reset.sql` antes de publicar. Configure `RESEND_API_KEY` como segredo exclusivo do Pitou e `PITOU_EMAIL_FROM` como remetente de domínio verificado no Resend (ex.: `Pitou <nao-responda@pitou.com.br>`). Não reutilize chaves do Receitando. Links expiram em 30 minutos, são de uso único e revogam sessões anteriores. Configure limites de requisição adicionais no WAF conforme necessário.
