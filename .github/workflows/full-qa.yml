@@ -54,6 +54,7 @@ jobs:
           node --experimental-strip-types scripts/test-cashback.mjs
           npm run test:pedidos-whatsapp
           npm run test:guias
+          node --experimental-strip-types scripts/test-financial.mjs
       - name: Build
         run: npm run build
       - name: Install QA-only dependencies

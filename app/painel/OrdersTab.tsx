@@ -623,7 +623,7 @@ function NewOrderDialog({ data, initial, onClose, onCreated }: { data: Overview;
   const pct = data.establishment.cashback_percent;
   const totalNumber = parseMoney(f.total_amount) || 0;
   const cashbackToUse = useMemo(() => customer && useCashback ? Math.min(customer.cashback_balance, totalNumber) : 0, [customer, useCashback, totalNumber]);
-  const charge = amountToCharge({ total_amount: f.total_amount ? totalNumber : null, cashback_used: cashbackToUse, delivery_fee: parseMoney(fee) || 0 });
+  const charge = amountToCharge({ total_amount: f.total_amount ? totalNumber : null, cashback_used: cashbackToUse, delivery_fee: parseMoney(fee) || 0, payment_method: method });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF(old => ({ ...old, [k]: e.target.value }));
 
   useEffect(() => {
