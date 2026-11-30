@@ -19,6 +19,7 @@ for suite in painel equipe marca operacao importar-cardapio pedidos-cardapio ass
   run "$suite" node "scripts/e2e-$suite.mjs"
 done
 run navegador node scripts/qa/browser.mjs
+run jornadas node scripts/qa/journeys.mjs
 run smoke npm run test:smoke
 run seo npm run test:seo
 exit "$failed"

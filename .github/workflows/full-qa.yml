@@ -75,6 +75,17 @@ jobs:
           done
           cat qa-results/*.log
           exit 1
+      - name: Start local HTTPS for browser journeys
+        run: |
+          mkdir -p /tmp/pitou-qa-tls
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout /tmp/pitou-qa-tls/key.pem -out /tmp/pitou-qa-tls/cert.pem
+          node scripts/qa/https-proxy.mjs >qa-results/https.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -kfsS https://localhost:3443/api/health; then exit 0; fi
+            sleep 1
+          done
+          cat qa-results/https.log
+          exit 1
       - name: Run integration suites and browser checks
         run: bash scripts/qa/run.sh
       - name: Reports
