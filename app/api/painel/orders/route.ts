@@ -57,7 +57,10 @@ export async function POST(req: Request) {
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const rows = await sql.query(
+        // Serialize order-number allocation per establishment, not across shops.
+        const [, rows] = await sql.transaction([
+          sql.query("SELECT id FROM establishments WHERE id=$1 FOR UPDATE", [eid]),
+          sql.query(
           `WITH r AS (
              UPDATE customers SET cashback_balance=cashback_balance-$9::numeric,updated_at=now()
              WHERE $9::numeric>0 AND id=$8 AND establishment_id=$1 AND cashback_balance>=$9::numeric RETURNING id),
@@ -72,7 +75,8 @@ export async function POST(req: Request) {
              INSERT INTO cashback_entries(establishment_id,customer_id,order_id,amount,kind)
              SELECT $1,$8,o.id,-$9::numeric,'redeem' FROM o WHERE $9::numeric>0)
            SELECT * FROM o`,
-          [eid, courierId, customerName, phone || null, destination, notes || null, total, customerId, useCashback, point?.lat ?? null, point?.lng ?? null, pay.method, pay.changeFor, pay.deliveryFee]);
+          [eid, courierId, customerName, phone || null, destination, notes || null, total, customerId, useCashback, point?.lat ?? null, point?.lng ?? null, pay.method, pay.changeFor, pay.deliveryFee])
+        ], { isolationLevel: "ReadCommitted" });
         if (!rows.length) return fail("Saldo de cashback insuficiente para este cliente", 409);
         await sql.query("INSERT INTO delivery_updates(order_id,status,actor_type) VALUES($1,'preparing','establishment')", [rows[0].id]);
         created = true;

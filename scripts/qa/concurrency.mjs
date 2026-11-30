@@ -31,6 +31,32 @@ await check("Concurrent courier creation respects five included slots",async()=>
  assert.equal(responses.filter(x=>x.status===409).length,3);
  const panel=await stores[0]("/api/painel");assert.equal(panel.data.couriers.filter(c=>c.active).length,5);
 });
+await check("Concurrent reactivation and new couriers share the same capacity",async()=>{
+ const call=stores[0];
+ const before=await call("/api/painel");
+ const ids=before.data.couriers.filter(c=>c.active).slice(0,2).map(c=>c.id);
+ assert.equal(ids.length,2);
+ for(const id of ids)assert.equal((await call("/api/painel/couriers/"+id,{action:"deactivate"},"PATCH")).status,200);
+ const replies=await Promise.all([
+  ...ids.map(id=>call("/api/painel/couriers/"+id,{action:"activate"},"PATCH")),
+  ...Array.from({length:2},(_,i)=>call("/api/painel/couriers",{name:"QA New Courier "+i}))
+ ]);
+ assert.equal(replies.filter(r=>r.status===200||r.status===201).length,2,JSON.stringify(replies.map(r=>r.status)));
+ assert.equal(replies.filter(r=>r.status===409).length,2);
+ const panel=await call("/api/painel");assert.equal(panel.data.couriers.filter(c=>c.active).length,5);
+});
+await check("Concurrent plan reduction and new courier preserve capacity",async()=>{
+ const call=stores[0];
+ assert.equal((await call("/api/painel/settings",{extra_couriers:1},"PATCH")).status,200);
+ const replies=await Promise.all([
+  call("/api/painel/settings",{extra_couriers:0},"PATCH"),
+  call("/api/painel/couriers",{name:"QA Last Slot"})
+ ]);
+ assert.equal(replies.filter(r=>r.status===200||r.status===201).length,1,JSON.stringify(replies.map(r=>r.status)));
+ assert.equal(replies.filter(r=>r.status===409).length,1);
+ const panel=await call("/api/painel");
+ assert.equal(panel.data.couriers.filter(c=>c.active).length,panel.data.plan.courierLimit);
+});
 await check("Sixteen concurrent orders across four establishments have unique local numbers",async()=>{
  const batches=await Promise.all(stores.map((call,s)=>Promise.all(Array.from({length:4},(_,i)=>call("/api/painel/orders",order("QA Order "+s+"-"+i))))));
  for(const batch of batches){assert.ok(batch.every(r=>r.status===201),JSON.stringify(batch.map(r=>r.status)));assert.equal(new Set(batch.map(r=>r.data.order.number)).size,4);}

@@ -112,9 +112,27 @@ export async function PATCH(req: Request) {
     }
     args.push(eid);
     const planChange="extra_couriers" in body || "menu_enabled" in body;
-    const changed=await sql.query(`UPDATE establishments SET ${sets.join(",")},updated_at=now() WHERE id=$${args.length}
-      ${planChange?"AND NOT (coalesce(billing_method,'')='pix' AND (coalesce(paid_until>now(),false) OR coalesce(subscription_status,'')='pix_pending'))":""} RETURNING id`, args);
-    if(!changed.length) return fail("O plano pago por Pix só pode ser alterado na próxima mensalidade.",409);
+    const eidParam = args.length;
+    const extraChange = "extra_couriers" in body;
+    let capacityGuard = "";
+    if (extraChange) {
+      args.push(pricing.includedCouriers + Number(body.extra_couriers));
+      capacityGuard = `AND (SELECT count(*) FROM couriers c WHERE c.establishment_id=$${eidParam} AND c.active AND c.demo_session_id IS NULL) <= $${args.length}`;
+    }
+    const update = sql.query(`UPDATE establishments SET ${sets.join(",")},updated_at=now() WHERE id=$${eidParam}
+      ${planChange?"AND NOT (coalesce(billing_method,'')='pix' AND (coalesce(paid_until>now(),false) OR coalesce(subscription_status,'')='pix_pending'))":""}
+      ${capacityGuard} RETURNING id`, args);
+    const changed = extraChange
+      ? (await sql.transaction([sql.query("SELECT id FROM establishments WHERE id=$1 FOR UPDATE", [eid]), update], { isolationLevel: "ReadCommitted" }))[1]
+      : await update;
+    if(!changed.length) {
+      if (extraChange) {
+        const active = await sql.query("SELECT count(*)::int AS n FROM couriers WHERE establishment_id=$1 AND active AND demo_session_id IS NULL", [eid]);
+        if (Number(active[0].n) > pricing.includedCouriers + Number(body.extra_couriers))
+          return fail(`Você tem ${active[0].n} entregadores ativos. Desative alguns antes de reduzir as vagas.`, 409);
+      }
+      return fail("O plano pago por Pix só pode ser alterado na próxima mensalidade.",409);
+    }
     if ("extra_couriers" in body || "menu_enabled" in body) return ok({ ok: true, billing: await syncAmount(eid) });
     return ok({ ok: true });
   }, { permission: "manage" });
