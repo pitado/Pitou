@@ -293,7 +293,7 @@ export default function Home() {
               <div className="lp-phone-top"><PitouLogo size={20} /><span className="lp-chip-dot">Ao vivo</span></div>
               <div className="lp-progress"><span>No destino <em>#1042</em></span><small>Etapa 3 de 4</small></div>
               <b className="lp-secure-title">Menos de 30 m</b>
-              <HomeMap centerLabel="Ana" dotLabel="Você" start={.7} end={.98} />
+              <HomeMap centerLabel="Ana" dotLabel="Você" start={.3} end={.97} />
               <div className="lp-secure-card lp-secure-card-soft"><small>Código de entrega</small><div className="lp-code lp-code-sm lp-code-light">{["4", "8", "2", "7"].map((d, i) => <span key={i}>{d}</span>)}</div></div>
               <div className="lp-phone-cta lp-phone-cta-center"><Check size={14} strokeWidth={3} /> Concluir entrega</div>
             </div>

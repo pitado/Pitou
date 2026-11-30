@@ -20,7 +20,6 @@ const PATH: [number, number][] = [
   [-51.9296, -23.422042], [-51.930136, -23.421978], [-51.93086, -23.421969],
 ];
 const END = PATH[PATH.length - 1];
-const ROUTE_BEARING = headingDeg({ lng: PATH[0][0], lat: PATH[0][1] }, { lng: END[0], lat: END[1] });
 
 // Posição ao longo da rota pela distância percorrida (0 = início, 1 = porta do cliente).
 const SEG = PATH.slice(1).map((p, i) => Math.hypot((p[0] - PATH[i][0]) * Math.cos(23.4 * Math.PI / 180), p[1] - PATH[i][1]));
@@ -41,7 +40,7 @@ function label(text: string, tone: "dark" | "lime") {
   return el;
 }
 
-export default function HomeMap({ centerLabel = "Você", dotLabel, start = .62, end = .975 }: {
+export default function HomeMap({ centerLabel = "Você", dotLabel, start = .12, end = .96 }: {
   centerLabel?: string; dotLabel: string; start?: number; end?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -69,8 +68,8 @@ export default function HomeMap({ centerLabel = "Você", dotLabel, start = .62, 
       try {
         map = new lib.Map({
           container: box.current, style: FREE_STYLE, interactive: false, attributionControl: false,
-          // Mapa girado na direção da rota: a moto sobe pela tela até o pino.
-          center: pointAt(.975), zoom: 16.4, pitch: 42, bearing: ROUTE_BEARING,
+          // Norte para cima, como no app do cliente: a rota inteira cabe no quadro.
+          center: pointAt(.55), zoom: 15.9, pitch: 35, bearing: 0,
         });
       } catch { return; /* sem WebGL: fica o mapa ilustrado */ }
       map.addControl(new lib.AttributionControl({ compact: true }), "bottom-right");
