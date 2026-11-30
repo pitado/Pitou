@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:smoke": "node scripts/smoke-site.mjs",
@@ -16,7 +16,7 @@
     "test:seo": "node --experimental-strip-types --no-warnings scripts/test-seo-guias.mjs"
   },
   "dependencies": {
-    "next": "^15.5.0",
+    "next": "16.4.6",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "lucide-react": "^0.468.0",
