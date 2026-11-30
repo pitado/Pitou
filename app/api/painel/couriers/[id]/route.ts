@@ -83,10 +83,11 @@ export async function PATCH(req: Request, { params }: Context) {
       return ok({ ok: true });
     }
     if (body.action === "activate") {
-      const rows = await sql.query(
-        `UPDATE couriers SET active=true WHERE id=$1 AND
+      const [, rows] = await sql.transaction([
+        sql.query("SELECT id FROM establishments WHERE id=$1 FOR UPDATE", [eid]),
+        sql.query(`UPDATE couriers SET active=true WHERE id=$1 AND
            (SELECT count(*) FROM couriers c WHERE c.establishment_id=$2 AND c.active AND c.demo_session_id IS NULL)
-           < $3+(SELECT extra_couriers FROM establishments WHERE id=$2) RETURNING id`, [id, eid, pricing.includedCouriers]);
+           < $3+(SELECT extra_couriers FROM establishments WHERE id=$2) RETURNING id`, [id, eid, pricing.includedCouriers])]);
       if (!rows.length) return fail("Você já usa todas as vagas de entregador do plano.", 409, { code: "courier_limit" });
       return ok({ ok: true });
     }
