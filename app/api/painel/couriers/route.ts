@@ -54,13 +54,22 @@ export async function POST(req: Request) {
     const sql = db();
     const token = randomToken();
     // Cria o entregador só se ainda houver vaga no plano (5 incluídos + adicionais contratados).
-    const rows = await sql.query(
-      `INSERT INTO couriers(establishment_id,name,phone,vehicle_type,fee_per_delivery)
-       SELECT e.id,$2,$3,$5,$6 FROM establishments e
-       WHERE e.id=$1 AND (SELECT count(*) FROM couriers c WHERE c.establishment_id=e.id AND c.active AND c.demo_session_id IS NULL) < $4+e.extra_couriers
-       RETURNING id,name`, [establishment.id, name, phone || null, pricing.includedCouriers, vehicle, fee]);
+    // Lock the establishment in a separate statement so the next statement sees committed concurrent inserts.
+    const tokenHash = await hashToken(token);
+    const [, rows] = await sql.transaction([
+      sql.query("SELECT id FROM establishments WHERE id=$1 FOR UPDATE", [establishment.id]),
+      sql.query(
+        `WITH created AS (
+           INSERT INTO couriers(establishment_id,name,phone,vehicle_type,fee_per_delivery)
+           SELECT e.id,$2,$3,$5,$6 FROM establishments e
+           WHERE e.id=$1 AND (SELECT count(*) FROM couriers c WHERE c.establishment_id=e.id AND c.active AND c.demo_session_id IS NULL) < $4+e.extra_couriers
+           RETURNING id,name
+         ), token_created AS (
+           INSERT INTO courier_access_tokens(courier_id,token_hash) SELECT id,$7 FROM created
+         ) SELECT id,name FROM created`,
+        [establishment.id, name, phone || null, pricing.includedCouriers, vehicle, fee, tokenHash])
+    ]);
     if (!rows.length) return fail("Você já usa todas as vagas de entregador do plano.", 409, { code: "courier_limit" });
-    await sql.query("INSERT INTO courier_access_tokens(courier_id,token_hash) VALUES($1,$2)", [rows[0].id, await hashToken(token)]);
     return ok({ courier: rows[0], courier_url: new URL("/entregador/" + token, req.url).toString() }, 201);
   }, { permission: "manage" });
 }
