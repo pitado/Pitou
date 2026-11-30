@@ -21,7 +21,7 @@ for(const [name,engine,options] of [["desktop",chromium,{viewport:{width:1440,he
   await shop.getByLabel("Nome do estabelecimento").fill("Loja QA "+stamp);
   await shop.getByLabel("Telefone / WhatsApp").fill("44999990000");
   await shop.getByLabel("E-mail").fill(email);
-  await shop.getByLabel("Senha",{exact:true}).fill(password);
+  await shop.locator('input[name="password"]').fill(password);
   await shop.locator("form").getByRole("button",{name:"Criar conta"}).click();
   await shop.waitForURL("**/painel",{timeout:20000});
   await shop.getByRole("tab",{name:"Pedidos",exact:true}).waitFor({timeout:20000});
@@ -69,13 +69,13 @@ for(const [name,engine,options] of [["desktop",chromium,{viewport:{width:1440,he
   await client.goto(base+"/acompanhar/"+order.tracking_token);
   await client.getByRole("button",{name:"Estou pronto para receber"}).click({timeout:20000});
   await client.getByText("Você avisou que está pronto para receber.").waitFor();
-  await rider.getByRole("button",{name:"Cheguei no endereço"}).click();
+  await Promise.all([rider.waitForResponse(r=>r.url().includes("/api/courier/") && r.request().method()==="POST" && r.ok()),rider.getByRole("button",{name:"Cheguei no endereço"}).click()]);
   await client.reload();
   await client.getByRole("heading",{name:"Seu código de entrega"}).waitFor({timeout:20000});
   const code=(await client.locator(".pt-code-digits").getAttribute("aria-label")).replace(/\D/g,"");
   assert.match(code,/^\d{4}$/);
   await rider.getByLabel("Código de entrega de 4 dígitos").fill(code);
-  await rider.getByRole("button",{name:"Concluir entrega"}).click();
+  await Promise.all([rider.waitForResponse(r=>r.url().includes("/api/courier/") && r.request().method()==="POST" && r.ok()),rider.getByRole("button",{name:"Concluir entrega"}).click()]);
   await client.reload();
   await client.getByRole("heading",{name:"Pedido entregue"}).waitFor({timeout:20000});
   await client.getByText("Entrega verificada",{exact:true}).waitFor();
