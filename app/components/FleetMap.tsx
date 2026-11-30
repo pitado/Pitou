@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Map as LibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./map-markers.css";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { loadMapEngine } from "./maplibre";
 import { collapseAttribution, motoSvg, moveMoto, storeSvg } from "./mapMarkers";

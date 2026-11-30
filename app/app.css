@@ -151,15 +151,6 @@
 .pt-marker svg { width: 20px; height: 20px; }
 .pt-marker-courier { width: 38px; height: 38px; background: var(--lime, #C3EA5C); color: #0B1208; border: 3px solid #05070C; box-shadow: 0 4px 12px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .45); }
 .pt-marker-courier svg { width: 17px; height: 17px; }
-.pt-marker-halo { position: absolute; inset: -12px; border-radius: 50%; background: color-mix(in srgb, var(--lime, #C3EA5C) 22%, transparent); z-index: -1; animation: pt-halo 2s ease-in-out infinite; }
-@keyframes pt-halo { 50% { transform: scale(1.18); opacity: .55; } }
-/* Pino do destino (mesmo desenho do mapa ilustrado da home) */
-.pt-marker-pin { width: 38px; height: 56px; }
-.pt-marker-pin .pt-pin { position: relative; display: block; width: 38px; height: 56px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
-.pt-pin-pulse { position: absolute; left: 50%; bottom: 0; width: 28px; height: 12px; margin: 0 0 -6px -14px; border-radius: 50%; border: 2px solid var(--lime, #C3EA5C); animation: pt-pin-pulse 2.6s ease-out infinite; }
-.pt-pin-pulse.b { animation-delay: 1.3s; }
-@keyframes pt-pin-pulse { from { transform: scale(.4); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pt-marker-halo, .pt-pin-pulse { animation: none; } .pt-pin-pulse { opacity: 0; } }
 .pt-marker-destination { width: 34px; height: 34px; background: #080A10; border: 4.5px solid var(--lime); box-shadow: 0 0 0 8px color-mix(in srgb, var(--lime) 14%, transparent), 0 4px 12px rgba(0, 0, 0, .5); }
 .pt-marker-destination i { width: 12px; height: 12px; border-radius: 50%; background: var(--lime); }
 .pt-marker-store { width: 36px; height: 36px; background: var(--yellow); color: #1A1405; border: 3px solid #080A10; box-shadow: 0 4px 12px rgba(0, 0, 0, .5); }
@@ -752,17 +743,3 @@ button.pt-fleet-courier.stale { background: #6B7387; color: #0B0E15; }
 .pt-inbox-info { display: grid; gap: 3px; min-width: 0; flex: 1 1 280px; overflow-wrap: anywhere; }
 .pt-sent-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: var(--lime); color: var(--lime-ink); }
 
-/* Moto do Pitou nos mapas: vista de cima, gira para a direção do movimento (--heading) */
-.pt-moto-marker { width: 48px; height: 60px; display: grid; place-items: center; cursor: default; }
-.pt-moto-marker .pt-marker-halo { inset: 4px -2px; }
-.pt-moto-rot { width: 48px; height: 60px; transform: rotate(var(--heading, 0deg)); transition: transform .6s ease; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
-.pt-moto { display: block; width: 100%; height: 100%; overflow: visible; }
-.pt-fleet-moto { display: grid; justify-items: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; font: 700 11px/1 var(--p-body); }
-.pt-fleet-moto .pt-moto-rot { width: 38px; height: 48px; }
-.pt-fleet-moto span { padding: 4px 8px; border-radius: 99px; background: rgba(8, 10, 16, .9); color: #F3F5FA; border: 1px solid rgba(255, 255, 255, .14); white-space: nowrap; }
-.pt-fleet-moto.stale { opacity: .75; }
-.pt-store-marker { width: 40px; height: 47px; }
-.pt-store-marker .pt-store { display: block; width: 100%; height: 100%; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45)); }
-.pt-map-brand { position: absolute; top: 12px; right: 12px; height: 18px; width: auto; opacity: .8; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); }
-.pt-map-overlay ~ .pt-map-brand, .pt-map:has(.pt-map-overlay) .pt-map-brand { top: auto; bottom: 16px; right: auto; left: 50%; transform: translateX(-50%); }
-@media (prefers-reduced-motion: reduce) { .pt-moto-rot { transition: none; } }

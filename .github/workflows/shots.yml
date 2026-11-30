@@ -1,0 +1,23 @@
+name: prints-mapa
+on:
+  push:
+    branches: [claude/project-thread-mlcllg]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: (npx next dev -p 3100 > dev.log 2>&1 &) && npx -y wait-on@8.0.1 -t 180000 http://localhost:3100/ && curl -s -o /dev/null http://localhost:3100/acompanhar/demo && curl -s -o /dev/null http://localhost:3100/dev-map
+      - run: mkdir -p shots && node scripts/shots/day.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prints
+          path: |
+            shots/
+            dev.log
