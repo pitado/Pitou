@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import PitouAnalytics from "./components/PitouAnalytics";
 import localFont from "next/font/local";
 import "./style.css";
 import { ogImage, siteDescription, siteName, siteTitle, siteUrl } from "../lib/seo";
@@ -50,5 +51,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#080A10" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="pt-BR" className={`${sora.variable} ${figtree.variable}`}><body>{children}</body></html>;
+  return <html lang="pt-BR" className={`${sora.variable} ${figtree.variable}`}><body>{children}<PitouAnalytics /></body></html>;
 }
