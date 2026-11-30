@@ -69,7 +69,7 @@ export default function HomeMap({ centerLabel = "Você", dotLabel, start = .12, 
         map = new lib.Map({
           container: box.current, style: FREE_STYLE, interactive: false, attributionControl: false,
           // Norte para cima, como no app do cliente: a rota inteira cabe no quadro.
-          center: pointAt(.55), zoom: 15.9, pitch: 35, bearing: 0,
+          center: pointAt(.5), zoom: 15.1, pitch: 30, bearing: 0,
         });
       } catch { return; /* sem WebGL: fica o mapa ilustrado */ }
       map.addControl(new lib.AttributionControl({ compact: true }), "bottom-right");
