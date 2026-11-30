@@ -19,3 +19,11 @@ const r=await fetch(process.env.E2E_BASE_URL+"/api/maps/route",{method:"POST",he
 assert.equal(r.status,503);
 assert.equal((await r.json()).code,"not_configured");
 console.log("PASS Mapbox unavailable response without provider credential");
+
+const {parseDirections}=await import("../../lib/mapbox-directions.ts");
+const coords=[[-51.93,-23.42],[-51.92,-23.41]];
+const payload=(overrides={})=>({code:"Ok",routes:[{duration:121,distance:1450,geometry:{type:"LineString",coordinates:coords},...overrides}]});
+assert.deepEqual(parseDirections(payload()),{ok:true,route:{minutes:3,distanceKm:1.5,points:coords}});
+for(const data of [null,{}, {code:"NoRoute"}, {code:"Ok",routes:[]}])assert.deepEqual(parseDirections(data),{ok:false,code:"no_route"});
+for(const data of [payload({duration:-1}),payload({distance:Infinity}),payload({duration:"120"}),payload({geometry:null}),... [[],[coords[0]],[null,null],[[181,0],[0,0]],[[0,91],[0,0]],[[NaN,0],[0,0]],Array.from({length:5001},()=>coords[0])].map(coordinates=>payload({geometry:{type:"LineString",coordinates}}))])assert.deepEqual(parseDirections(data),{ok:false,code:"invalid_route"});
+console.log("PASS simulated Mapbox response parsing, invalid geometry, bounds and metrics");
