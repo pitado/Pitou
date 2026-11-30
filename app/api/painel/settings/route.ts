@@ -117,9 +117,9 @@ export async function PATCH(req: Request) {
     let capacityGuard = "";
     if (extraChange) {
       args.push(pricing.includedCouriers + Number(body.extra_couriers));
-      capacityGuard = `AND (SELECT count(*) FROM couriers c WHERE c.establishment_id=${eidParam} AND c.active AND c.demo_session_id IS NULL) <= ${args.length}`;
+      capacityGuard = `AND (SELECT count(*) FROM couriers c WHERE c.establishment_id=$${eidParam} AND c.active AND c.demo_session_id IS NULL) <= $${args.length}`;
     }
-    const update = sql.query(`UPDATE establishments SET ${sets.join(",")},updated_at=now() WHERE id=${eidParam}
+    const update = sql.query(`UPDATE establishments SET ${sets.join(",")},updated_at=now() WHERE id=$${eidParam}
       ${planChange?"AND NOT (coalesce(billing_method,'')='pix' AND (coalesce(paid_until>now(),false) OR coalesce(subscription_status,'')='pix_pending'))":""}
       ${capacityGuard} RETURNING id`, args);
     const changed = extraChange
