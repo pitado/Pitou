@@ -1,12 +1,32 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Figtree, Sora } from "next/font/google";
+import localFont from "next/font/local";
 import "./style.css";
 import { ogImage, siteDescription, siteName, siteTitle, siteUrl } from "../lib/seo";
 
 // Tipografia da marca: Sora nos títulos e Figtree no texto.
-const sora = Sora({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-display", display: "swap" });
-const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body", display: "swap" });
+// Arquivos dentro do projeto (app/fonts, licença OFL): o build não depende de baixar nada do Google Fonts.
+const sora = localFont({
+  src: [
+    { path: "./fonts/Sora_500Medium.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/Sora_600SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/Sora_700Bold.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-display",
+  display: "swap",
+  fallback: ["Figtree", "system-ui", "sans-serif"],
+});
+const figtree = localFont({
+  src: [
+    { path: "./fonts/Figtree_400Regular.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/Figtree_500Medium.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/Figtree_600SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/Figtree_700Bold.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-body",
+  display: "swap",
+  fallback: ["system-ui", "sans-serif"],
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
