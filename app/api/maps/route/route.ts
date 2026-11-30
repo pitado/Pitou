@@ -5,7 +5,7 @@ export const runtime="nodejs";
 
 type Point={lat:number;lng:number};
 type RouteBody={demoStep?:number;orderToken?:string};
-type DirectionsResult={code?:string;routes?:Array<{duration:number;distance:number;geometry:{type:string;coordinates:number[][]}}>};
+import { parseDirections } from "../../../../lib/mapbox-directions";
 const demoPoints:Point[]=[
  {lat:-23.42690,lng:-51.93566},{lat:-23.42635,lng:-51.93502},
  {lat:-23.42575,lng:-51.93420},{lat:-23.42513,lng:-51.93347},
@@ -87,14 +87,9 @@ export async function POST(request:Request){
  try{
    const upstream=await fetch(url.toString(),{signal:AbortSignal.timeout(9000)});
    if(!upstream.ok)return reply({error:"Serviço de rotas indisponível.",code:"provider_error"},502);
-   const data=(await upstream.json()) as DirectionsResult;
-   const route=data.routes?.[0];
-   if(data.code!=="Ok"||!route||!Array.isArray(route.geometry?.coordinates)||
-      !Number.isFinite(route.duration)||!Number.isFinite(route.distance))return reply({error:"Rota não encontrada.",code:"no_route"},422);
-   const points=route.geometry.coordinates;
-   if(points.length>5000||!points.every(p=>p.length>=2&&Number.isFinite(p[0])&&Number.isFinite(p[1])))
-     return reply({error:"Rota inválida.",code:"invalid_route"},502);
-   const result={minutes:Math.ceil(route.duration/60),distanceKm:Math.round(route.distance/100)/10,points,provider:"mapbox",demo};
+   const parsed=parseDirections(await upstream.json());
+   if(!parsed.ok)return reply({error:parsed.code==="no_route"?"Rota não encontrada.":"Rota inválida.",code:parsed.code},parsed.code==="no_route"?422:502);
+   const result={...parsed.route,provider:"mapbox",demo};
    if(cache&&cacheRequest){
      try{await cache.put(cacheRequest,new Response(JSON.stringify(result),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age="+(demo?600:60)}}));}catch{}
    }
