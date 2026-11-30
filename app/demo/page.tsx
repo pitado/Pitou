@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import {
   ArrowRight, Bike, Check, ChefHat, Clipboard, Gift, Lock, MapPin, Navigation,
   Package, Pause, Play, RefreshCw, Search, ShieldCheck, Truck, UserRound, Warehouse,
 } from "lucide-react";
 import { wazeDirectionsUrl } from "../../lib/navigation";
+import "../app.css";
 import "./demo.css";
 import DeliveryTrackingMap from "./DeliveryTrackingMap";
+import FleetMap, { type FleetCourier, type FleetStop } from "../components/FleetMap";
+import { DESTINATION_POINT, LAST_STEP, STORE_POINT, WAITING_POINT, courierPoint } from "./demoPath";
 import { PitouMark } from "../components/PitouLogo";
 import Art from "../components/Art";
 import Radar, { distanceText } from "../components/Radar";
@@ -66,11 +69,9 @@ type ProfileDrag = {
   frame?: number;
 };
 const stages = Object.keys(statuses) as Status[];
-// Coordinates on the illustrated map, independent of the geographic destination.
-const schematic = [[22, 76], [29, 72], [34, 68], [42, 68], [49, 67], [51, 59],
-  [53, 49], [62, 48], [65, 46], [67, 38], [76, 37], [84, 28]];
-const lastStep = schematic.length - 1;
-const destination = { lat: -23.42018, lng: -51.92776 };
+// O trajeto de exemplo (o mesmo do mapa) tem LAST_STEP + 1 pontos; o destino é o último.
+const lastStep = LAST_STEP;
+const destination = DESTINATION_POINT;
 const maxCodeAttempts = 5;
 const releaseMeters = 300;
 
@@ -421,6 +422,25 @@ export default function DemoPage() {
   const [manualLink, setManualLink] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const order = demo.orders.find(item => item.id === demo.selected) ?? demo.orders[0];
+  // Mapa da operação: quem está em rota anda pelo trajeto de exemplo; quem espera um pedido fica perto da loja.
+  const fleet = useMemo(() => {
+    const couriers: FleetCourier[] = [];
+    let waiting = 0, routed = 0;
+    for (const item of demo.orders) {
+      if (item.status === "delivered") continue;
+      if (item.status === "preparing") {
+        couriers.push({ id: String(item.id), name: item.courier, state: "free", detail: `Pedido #${item.id} em preparo`,
+          point: { lat: WAITING_POINT.lat, lng: WAITING_POINT.lng + 0.0004 * waiting++ } });
+        continue;
+      }
+      const at = courierPoint(item.status, item.step) ?? DESTINATION_POINT;
+      couriers.push({ id: String(item.id), name: item.courier, state: "route", detail: `${statuses[item.status].label} · pedido #${item.id}`,
+        point: { lat: at.lat + 0.00016 * routed++, lng: at.lng } });
+    }
+    // Todos os pedidos simulados entregam no mesmo destino de exemplo.
+    const stops: FleetStop[] = couriers.length ? [{ id: "destino", label: "Destino de exemplo", point: DESTINATION_POINT }] : [];
+    return { couriers, stops };
+  }, [demo.orders]);
 
   useEffect(() => {
     function readLocation(state: Demo) {
@@ -628,6 +648,14 @@ export default function DemoPage() {
             })}
           </div>
         </div>
+        <section className="trip-paper trip-fleet" aria-labelledby="trip-fleet-title">
+          <div className="trip-fleet-head">
+            <h2 id="trip-fleet-title">Operação ao vivo</h2>
+            <span>Posições simuladas. Toque em um entregador para abrir o pedido.</span>
+          </div>
+          <FleetMap couriers={fleet.couriers} stops={fleet.stops} store={STORE_POINT} height={340}
+            emptyText="Nenhum entregador em atividade no momento." onSelect={id => openOrder(Number(id))} />
+        </section>
         <div className="trip-plan-grid">
           <section className="trip-paper trip-plan-card" aria-labelledby="trip-team-title">
             <span className="trip-plan-icon trip-plan-team"><Bike size={24} aria-hidden="true" /></span>

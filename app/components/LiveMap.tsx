@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { GeoJSONSource, Map as LibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map-markers.css";
@@ -19,8 +19,28 @@ type Props = {
   height?: number;
   /** Logo do estabelecimento (aba Sua marca): vai no pino da loja e no baú da moto. */
   logo?: string | null;
+  /** Demonstração: pede ao servidor a rota de exemplo (passo do trajeto) no lugar de um pedido real. */
+  demoStep?: number | null;
+  /** Rota de reserva (lng, lat) desenhada enquanto o servidor não devolve uma rota por ruas. Memorize o array. */
+  fallbackLine?: [number, number][] | null;
+  /** Só move o mapa com dois dedos: evita prender a rolagem da página quando o mapa está no meio dela. */
+  cooperative?: boolean;
+  /** Margem usada ao enquadrar os pontos (padrão: 80/80/60/90). */
+  fitPadding?: { top: number; bottom: number; left: number; right: number };
+  /** Chips extras no topo, ao lado da previsão de chegada. */
+  chips?: ReactNode;
+  /** Classe extra no contêiner (ex.: pt-map-fill para ocupar o espaço do pai). */
+  className?: string;
+  /** Avisa quando a previsão de chegada muda (null quando não há rota por ruas). */
+  onRoute?: (route: { minutes: number; distanceKm: number } | null) => void;
 };
 type Route = { minutes: number; distanceKm: number; points: [number, number][] };
+
+const cooperativeText = {
+  "CooperativeGesturesHandler.WindowsHelpText": "Use Ctrl + rolagem para aproximar o mapa",
+  "CooperativeGesturesHandler.MacHelpText": "Use ⌘ + rolagem para aproximar o mapa",
+  "CooperativeGesturesHandler.MobileHelpText": "Use dois dedos para mover o mapa",
+};
 
 // Marcadores no estilo do mapa ilustrado da home (CityMap): o destino é um pino limão com
 // pulso no chão; o entregador é um círculo limão com halo e seta.
@@ -115,8 +135,12 @@ export function addRouteLayers(map: LibreMap, sourceId: string, lime: string) {
   map.addLayer({ id: sourceId + "-dots", type: "line", source: sourceId, paint: { "line-color": "#0B1208", "line-width": 2.5, "line-opacity": .4, "line-dasharray": [0, 4] }, layout: round });
 }
 
-export default function LiveMap({ courier, destination, store, routeToken, emptyText, height, logo }: Props) {
+export default function LiveMap({ courier, destination, store, routeToken, emptyText, height, logo, demoStep, fallbackLine, cooperative, fitPadding, chips, className, onRoute }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const padding = useRef(fitPadding);
+  padding.current = fitPadding;
+  const routeCallback = useRef(onRoute);
+  routeCallback.current = onRoute;
   const map = useRef<LibreMap | null>(null);
   const markers = useRef<Partial<Record<"courier" | "destination" | "store", Marker>>>({});
   const fitted = useRef("");
@@ -142,6 +166,7 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
         pitch: 35,
         maxPitch: 60,
         attributionControl: false,
+        ...(cooperative ? { cooperativeGestures: true, locale: cooperativeText } : {}),
       });
       instance.addControl(new lib.AttributionControl({ compact: true }), "bottom-left");
       instance.addControl(new lib.NavigationControl({ showCompass: false }), "bottom-right");
@@ -196,7 +221,7 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
         else {
           const bounds = new lib.LngLatBounds();
           pts.forEach(p => bounds.extend([p.lng, p.lat]));
-          instance.fitBounds(bounds, { padding: { top: 80, bottom: 80, left: 60, right: 90 }, maxZoom: 16, duration: 600 });
+          instance.fitBounds(bounds, { padding: padding.current ?? { top: 80, bottom: 80, left: 60, right: 90 }, maxZoom: 16, duration: 600 });
         }
       }
     })();
@@ -204,34 +229,41 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
   }, [ready, courier, destination, store]);
 
   // Rota e previsão de chegada (no máximo uma consulta por minuto).
-  const routeKey = routeToken && courier && destination ? `${routeToken}:${courier.lat.toFixed(3)}:${courier.lng.toFixed(3)}` : "";
+  const routeKey = routeToken && courier && destination ? `${routeToken}:${courier.lat.toFixed(3)}:${courier.lng.toFixed(3)}`
+    : !routeToken && demoStep != null && courier && destination ? `demo:${demoStep}` : "";
   useEffect(() => {
-    if (!routeKey || !routeToken) { setRoute(null); return; }
+    if (!routeKey) { setRoute(null); return; }
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch("/api/maps/route", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderToken: routeToken }) });
+        const body = routeToken ? { orderToken: routeToken } : { demoStep };
+        const res = await fetch("/api/maps/route", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         if (!res.ok) { if (!cancelled) setRoute(null); return; }
         const data = await res.json();
         if (!cancelled && Array.isArray(data.points)) setRoute({ minutes: data.minutes, distanceKm: data.distanceKm, points: data.points });
       } catch { /* sem rota: o mapa continua com os marcadores */ }
     }, 400);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [routeKey, routeToken]);
+  }, [routeKey, routeToken, demoStep]);
 
+  useEffect(() => { routeCallback.current?.(route ? { minutes: route.minutes, distanceKm: route.distanceKm } : null); }, [route]);
+
+  // Rota por ruas quando o servidor devolve; senão, a rota de reserva (demonstração).
+  const line = route?.points ?? fallbackLine ?? null;
   useEffect(() => {
     const source = map.current?.getSource("route") as GeoJSONSource | undefined;
     if (!styleReady || !source) return;
-    source.setData(route ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: route.points } } : { type: "FeatureCollection", features: [] });
-  }, [route, styleReady]);
+    source.setData(line ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } } : { type: "FeatureCollection", features: [] });
+  }, [line, styleReady]);
 
-  return <div className="pt-map" style={height ? { height } : undefined}>
+  return <div className={"pt-map" + (className ? " " + className : "")} style={height ? { height } : undefined}>
     <div ref={box} className="pt-map-canvas" />
     {hasPoint && <img className="pt-map-brand" src="/brand/pitou-logo-horizontal.svg" alt="" aria-hidden="true" />}
     {!hasPoint && <div className="pt-map-empty">{emptyText || "Aguardando localização"}</div>}
-    {route && <div className="pt-map-overlay">
-      <span className="pt-map-chip">Chega em ~{route.minutes} min</span>
-      <span className="pt-map-chip">{route.distanceKm.toLocaleString("pt-BR")} km</span>
+    {(route || chips) && <div className="pt-map-overlay">
+      {chips}
+      {route && <span className="pt-map-chip">Chega em ~{route.minutes} min</span>}
+      {route && <span className="pt-map-chip">{route.distanceKm.toLocaleString("pt-BR")} km</span>}
     </div>}
   </div>;
 }

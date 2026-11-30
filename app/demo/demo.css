@@ -11,6 +11,17 @@
   --trip-raised: #1A1E2B;
   --trip-line: rgba(255, 255, 255, .1);
   --trip-radius: 34px;
+  /* Variáveis do app (app.css) para os mapas reais usados dentro da demonstração. */
+  --lime: var(--p-lime);
+  --lime-ink: var(--p-lime-ink);
+  --lime-soft: var(--p-lime-soft);
+  --yellow: var(--p-yellow);
+  --ink: var(--p-text);
+  --subtle: var(--p-text-2);
+  --faint: var(--p-text-3);
+  --line: var(--p-line);
+  --surface-2: var(--p-surface-2);
+  --red: #FF8A7A;
   min-height: 100vh;
   background: var(--trip-workspace);
   color: var(--trip-ink);
@@ -574,3 +585,9 @@
   .trip-customer-grid { gap: 16px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
   .trip-customer-hero { margin-right: 0; border-radius: var(--trip-radius); padding-right: clamp(23px, 2.5vw, 39px); }
 }
+
+/* Operação ao vivo (aba Estabelecimento): mapa da frota do app. */
+.trip-fleet { padding: clamp(16px, 2vw, 24px); margin-top: 16px; }
+.trip-fleet-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 14px; }
+.trip-fleet-head h2 { font-size: clamp(22px, 2.2vw, 30px); }
+.trip-fleet-head span { color: var(--trip-subtle); font-size: 14px; }
