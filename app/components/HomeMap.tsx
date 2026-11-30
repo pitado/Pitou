@@ -121,7 +121,7 @@ export default function HomeMap({ centerLabel = "Você", dotLabel, start = .12, 
   }, [visible, centerLabel, dotLabel, start, end]);
 
   return <div ref={wrap} className={"pt-home-map" + (loaded ? " is-loaded" : "")}>
-    <div className="pt-home-map-fallback"><CityMap dotLabel={dotLabel} centerLabel={centerLabel} /></div>
+    <div className="pt-home-map-fallback"><CityMap dotLabel={dotLabel} centerLabel={centerLabel} fill /></div>
     <div ref={box} className="pt-home-map-canvas" />
   </div>;
 }

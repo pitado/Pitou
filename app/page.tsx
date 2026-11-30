@@ -3,6 +3,7 @@ import { ArrowRight, Check, Gift, Link2, MapPin, MessageCircle, Phone, Plus, Shi
 import HomeMap from "./components/HomeMap";
 import Art from "./components/Art";
 import PitouLogo from "./components/PitouLogo";
+import MenuDemo from "./components/MenuDemo";
 import PriceSimulator from "./PriceSimulator";
 import SiteFooter from "./components/SiteFooter";
 import { pricing } from "./pricing";
@@ -24,13 +25,6 @@ const included = [
   "Histórico de entregas",
   "Sistema de cashback para clientes",
 ];
-
-/** Fotos reais dos produtos do Menu Digital (o desenho fica por baixo, caso a foto não carregue). */
-const foodPhotos = {
-  burger: "https://images.pexels.com/photos/15226134/pexels-photo-15226134.jpeg?auto=compress&cs=tinysrgb&w=480",
-  juice: "https://images.pexels.com/photos/15560947/pexels-photo-15560947.jpeg?auto=compress&cs=tinysrgb&w=480",
-  fries: "https://images.pexels.com/photos/13187600/pexels-photo-13187600.jpeg?auto=compress&cs=tinysrgb&w=480",
-} as const;
 
 const menuItems = ["Logotipo próprio", "Produtos, fotos e preços", "Link exclusivo", "Atualização do cardápio"];
 
@@ -262,10 +256,7 @@ export default function Home() {
               <h3>Menu Digital Próprio</h3>
               <p>Um cardápio online com a cara do seu estabelecimento: logotipo, produtos, fotos, preços e um link exclusivo para divulgar.</p>
             </div>
-            <ul className="lp-foods" aria-label="Exemplo de cardápio">
-              {([["burger", "Smash burger", "28,90", "yellow"], ["juice", "Suco natural", "9,50", "soft"], ["fries", "Batata média", "14,00", "coral"]] as const).map(([art, name, price, tone]) =>
-                <li key={name}><span className="lp-food-art" data-tone={tone}><Art name={art} label={false} /><img src={foodPhotos[art]} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /></span><span><b>{name}</b><small>R$ {price}</small></span><span className="lp-add"><Plus size={16} /></span></li>)}
-            </ul>
+            <MenuDemo />
           </article>
         </div>
       </section>

@@ -145,8 +145,10 @@ export function distanceText(m: number | null | undefined): string {
   return `${(m / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
 }
 
-export default function CityMap({ id: idProp, distance = 20, bearing = 141, centerLabel = "Você", dotLabel }: {
+export default function CityMap({ id: idProp, distance = 20, bearing = 141, centerLabel = "Você", dotLabel, fill = false }: {
   id?: string; distance?: number | null; bearing?: number; centerLabel?: string; dotLabel: string;
+  /** Preenche o espaço do pai (recorta as bordas em vez de manter a proporção 460 x 320). */
+  fill?: boolean;
 }) {
   const reactId = useId();
   const id = idProp || "cm" + reactId.replace(/[^a-zA-Z0-9]/g, "");
@@ -182,7 +184,7 @@ export default function CityMap({ id: idProp, distance = 20, bearing = 141, cent
   const g = (s: string) => `${id}-${s}`;
   const label = d == null ? `${dotLabel} a caminho` : `${dotLabel} está a ${distanceText(d)}`;
 
-  return <svg className="pt-citymap pt-radar" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Mapa de chegada: ${label}`} fontFamily="var(--p-body)" style={{ color: "var(--lime, #C3EA5C)" }}>
+  return <svg className="pt-citymap pt-radar" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={fill ? "xMidYMid slice" : undefined} role="img" aria-label={`Mapa de chegada: ${label}`} fontFamily="var(--p-body)" style={{ color: "var(--lime, #C3EA5C)" }}>
     <style>{`
       .pt-citymap{display:block;width:100%;height:auto;border-radius:24px}
       .pt-citymap .cm-pulse{transform-box:fill-box;transform-origin:center;animation:cm-pulse 2.6s ease-out infinite}
