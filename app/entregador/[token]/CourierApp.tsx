@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Check, LocateFixed, Lock, MapPin, Navigation, Phone } from "lucide-react";
+import { AlertTriangle, Check, LocateFixed, Lock, MapPin, Navigation, Phone, Sun } from "lucide-react";
 import Art from "../../components/Art";
 import PitouLogo from "../../components/PitouLogo";
 import BrandLogo from "../../components/BrandLogo";
@@ -10,6 +10,7 @@ import { brandStyle, type Theme } from "../../../lib/brand";
 import { amountToCharge, api, brl, paymentText, mapsLinks, phone, statusLabel, time, toPoint } from "../../components/client";
 import Radar, { bearingDeg, distanceText } from "../../components/Radar";
 import { distanceMeters } from "../../../lib/geo";
+import { useKeepAwake } from "./useKeepAwake";
 
 type Order = {
   id: string; number: number | null; customer_name: string; customer_phone: string | null; destination: string;
@@ -19,9 +20,12 @@ type Order = {
   code_attempts_left?: number;
 };
 type Data = { courier: { name: string; establishment_name: string; establishment_phone: string | null; logo_url: string | null; brand_color: string | null; theme: Theme | null }; orders: Order[]; today: { delivered: number } };
-type Gps = { state: "off" | "starting" | "on" | "error"; accuracy?: number; sentAt?: number; message?: string };
-type WakeLock = { release: () => Promise<void> };
+type Gps = { state: "off" | "starting" | "on" | "error"; accuracy?: number; sentAt?: number; startedAt?: number; message?: string };
 const SEND_EVERY_MS = 8000;
+/** Sem envio com sucesso por esse tempo, o entregador vê o aviso de que o cliente não está vendo ele. */
+const STALE_MS = 30000;
+/** Fora da tela por mais que isso, avisamos que o rastreio pode ter parado. */
+const AWAY_NOTICE_MS = 20000;
 
 export default function CourierApp({ token }: { token: string }) {
   const base = `/api/courier/${token}`;
@@ -32,7 +36,10 @@ export default function CourierApp({ token }: { token: string }) {
   const watch = useRef<number | null>(null);
   const lastSent = useRef(0);
   const lastPos = useRef<GeolocationCoordinates | null>(null);
-  const wakeLock = useRef<WakeLock | null>(null);
+  const userStopped = useRef(false);
+  const hiddenAt = useRef<number | null>(null);
+  const [awayFor, setAwayFor] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const hasRoute = Boolean(data?.orders.some(o => o.status !== "preparing"));
   const hasRouteRef = useRef(hasRoute);
   hasRouteRef.current = hasRoute;
@@ -53,8 +60,7 @@ export default function CourierApp({ token }: { token: string }) {
   const stopGps = useCallback(async (notify = true) => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
     watch.current = null;
-    wakeLock.current?.release().catch(() => {});
-    wakeLock.current = null;
+    if (notify) userStopped.current = true;
     setGps({ state: "off" });
     if (notify) await api(base, { body: { action: "stop", order_id: data?.orders[0]?.id } }).catch(() => {});
   }, [base, data]);
@@ -79,12 +85,15 @@ export default function CourierApp({ token }: { token: string }) {
     return () => clearInterval(t);
   }, [gps.state, hasRoute, sendPosition]);
 
-  const startGps = useCallback(() => {
+  const startGps = useCallback((restart = false) => {
     if (!("geolocation" in navigator)) { setGps({ state: "error", message: "Este celular não informa a localização pelo navegador." }); return; }
-    if (watch.current !== null) return;
-    setGps({ state: "starting" });
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<WakeLock> } };
-    nav.wakeLock?.request("screen").then(l => { wakeLock.current = l; }).catch(() => {});
+    if (watch.current !== null) {
+      if (!restart) return;
+      navigator.geolocation.clearWatch(watch.current);
+      watch.current = null;
+    }
+    userStopped.current = false;
+    setGps(g => restart && g.state === "on" ? { ...g, startedAt: Date.now() } : { state: "starting", startedAt: Date.now() });
     watch.current = navigator.geolocation.watchPosition(pos => {
       lastPos.current = pos.coords;
       setGps(g => ({ ...g, state: "on", accuracy: Math.round(pos.coords.accuracy) }));
@@ -99,11 +108,51 @@ export default function CourierApp({ token }: { token: string }) {
   // Sem entrega em rota, o GPS para sozinho.
   useEffect(() => { if (data && !hasRoute && watch.current !== null) stopGps(false); }, [data, hasRoute, stopGps]);
 
+  // Se a página recarregou (o celular fechou a aba, por exemplo) no meio de uma entrega e a
+  // permissão já foi dada, o GPS volta sozinho, sem o entregador precisar tocar em nada.
+  useEffect(() => {
+    if (!hasRoute || watch.current !== null || userStopped.current || gps.state !== "off") return;
+    const perms = (navigator as Navigator & { permissions?: Permissions }).permissions;
+    perms?.query({ name: "geolocation" as PermissionName })
+      .then(p => { if (p.state === "granted" && hasRouteRef.current && watch.current === null && !userStopped.current) startGps(); })
+      .catch(() => {});
+  }, [hasRoute, gps.state, startGps]);
+
+  // Tela acesa enquanto houver entrega em rota.
+  const awake = useKeepAwake(hasRoute && gps.state !== "off");
+
+  // O navegador congela o GPS quando o Pitou sai da tela. Ao voltar, reinicia a leitura,
+  // envia a posição na hora e conta quanto tempo ficou fora.
+  useEffect(() => {
+    function onVisibility() {
+      if (document.visibilityState === "hidden") { hiddenAt.current = Date.now(); return; }
+      const away = hiddenAt.current ? Date.now() - hiddenAt.current : 0;
+      hiddenAt.current = null;
+      setNow(Date.now());
+      if (!hasRouteRef.current || watch.current === null) return;
+      startGps(true);
+      sendPosition(true);
+      if (away >= AWAY_NOTICE_MS) setAwayFor(away);
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [startGps, sendPosition]);
+
+  // Relógio para detectar quando a localização parou de chegar.
+  useEffect(() => {
+    if (!hasRoute || gps.state === "off") return;
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, [hasRoute, gps.state]);
+  const lastOk = Math.max(gps.sentAt ?? 0, gps.startedAt ?? 0) || now;
+  const stale = hasRoute && (gps.state === "on" || gps.state === "starting") && now - lastOk > STALE_MS;
+  const staleFor = Math.round((now - lastOk) / 1000);
+
   async function setStatus(o: Order, status: string, code?: string): Promise<boolean> {
     setBusy(o.id); setError("");
     try {
       await api(base, { body: { action: "status", order_id: o.id, status, ...(code ? { code } : {}) } });
-      if (status === "on_route") { lastSent.current = 0; startGps(); }
+      if (status === "on_route") { lastSent.current = 0; userStopped.current = false; startGps(); }
       await load();
       return true;
     } catch (err) { setError((err as Error).message); await load(); return false; }
@@ -127,21 +176,42 @@ export default function CourierApp({ token }: { token: string }) {
       <Art name="joinha" label={false} />
     </div>
 
+    {stale && <div className="pt-error pt-stack" role="alert" style={{ gap: 8 }}>
+      <b className="pt-row" style={{ gap: 6 }}><AlertTriangle size={18} aria-hidden="true" /> O cliente não está vendo você no mapa</b>
+      <span>Sua localização não chega há {staleFor >= 120 ? `${Math.round(staleFor / 60)} min` : `${staleFor} s`}.
+        {gps.message ? ` ${gps.message}` : " Confira se a internet e o GPS estão ligados e deixe esta tela aberta."}</span>
+      <button className="pt-btn pt-btn-light pt-btn-sm" style={{ alignSelf: "flex-start", color: "inherit", borderColor: "currentColor" }} onClick={() => { startGps(true); sendPosition(true); }}>Reativar localização</button>
+    </div>}
+    {awayFor != null && hasRoute && !stale && <div className="pt-notice pt-stack" role="status" style={{ gap: 8 }}>
+      <span>O Pitou ficou fora da tela por {awayFor >= 120000 ? `${Math.round(awayFor / 60000)} min` : `${Math.round(awayFor / 1000)} s`} e, nesse tempo, sua localização pode não ter sido enviada. Já voltou a enviar.</span>
+      <button className="pt-btn pt-btn-light pt-btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setAwayFor(null)}>Entendi</button>
+    </div>}
+
     <div className="pt-card pt-stack">
       <div className="pt-between">
         <div className="pt-row"><LocateFixed size={20} aria-hidden="true" /><h3>Localização</h3>
           {gps.state === "on" && <span className="pt-badge delivered">Compartilhando</span>}
         </div>
         {gps.state === "off" || gps.state === "error"
-          ? <button className="pt-btn pt-btn-sm" onClick={startGps} disabled={!hasRoute}>Compartilhar localização</button>
+          ? <button className="pt-btn pt-btn-sm" onClick={() => startGps()} disabled={!hasRoute}>Compartilhar localização</button>
           : <button className="pt-btn pt-btn-light pt-btn-sm" onClick={() => stopGps()}>Parar</button>}
       </div>
       <p className="pt-small pt-muted">
         {!hasRoute ? "Quando você sair com um pedido, sua localização é enviada ao cliente e ao estabelecimento."
-          : gps.state === "on" ? `GPS ativo (precisão de ${gps.accuracy} m). Mantenha esta tela aberta durante a entrega.`
+          : gps.state === "on" ? `GPS ativo (precisão de ${gps.accuracy} m). Deixe o Pitou aberto na tela durante a entrega.`
           : gps.state === "starting" ? "Ativando o GPS…" : "Ative para o cliente ver você no mapa."}
       </p>
-      {gps.message && <p className="pt-error">{gps.message}</p>}
+      {gps.message && !stale && <p className="pt-error">{gps.message}</p>}
+      {hasRoute && gps.state !== "off" && gps.state !== "error" && <div className="pt-notice pt-stack" style={{ gap: 6 }}>
+        <b className="pt-row" style={{ gap: 6 }}><Sun size={16} aria-hidden="true" />
+          {awake === "lock" || awake === "video" ? "Tela fica acesa sozinha durante a entrega" : "Para o GPS não parar"}</b>
+        <ul className="pt-small" style={{ margin: 0, paddingLeft: 18 }}>
+          {awake !== "lock" && awake !== "video" && <li>Este celular não deixou o Pitou manter a tela acesa. Mude o bloqueio automático da tela para 10 min ou &quot;Nunca&quot; enquanto entrega.</li>}
+          <li>Não aperte o botão de bloquear. Com a tela apagada, o navegador para de enviar sua localização.</li>
+          <li>Se abrir o Waze ou o Google Maps, volte para o Pitou assim que puder. Fora da tela, o cliente para de ver você.</li>
+          <li>Desligue a economia de bateria e, se der, deixe o celular no carregador.</li>
+        </ul>
+      </div>}
     </div>
 
     {error && <p className="pt-error" role="alert">{error}</p>}
