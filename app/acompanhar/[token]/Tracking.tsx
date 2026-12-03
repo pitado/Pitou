@@ -125,7 +125,7 @@ export default function Tracking({ token }: { token: string }) {
       <span className="pt-code-icon"><ShieldCheck size={18} aria-hidden="true" /></span>
       <span><b>Entrega verificada</b><small>Você confirmou o recebimento com o seu código.</small></span>
     </div>}
-    {active && order.status !== "preparing" && <LiveMap courier={courier} destination={destination} routeToken={token} logo={order.logo_url}
+    {active && order.status !== "preparing" && <LiveMap courier={courier} destination={destination} routeToken={token} logo={order.logo_url} updatedAt={order.recorded_at}
       emptyText="Assim que o GPS do entregador estiver ativo, ele aparece aqui." />}
     </>}
     {active && order.status === "preparing" && store && <LiveMap store={store} destination={destination} logo={order.logo_url} height={220} />}

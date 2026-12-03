@@ -37,3 +37,12 @@
 .pt-home-map .maplibregl-ctrl-attrib { background: rgba(8, 10, 16, .7); color: #8A94AD; font-size: 9px; }
 .pt-home-map .maplibregl-ctrl-attrib a { color: #8A94AD; }
 .pt-home-map .maplibregl-ctrl-attrib-button { filter: invert(1); transform: scale(.8); }
+
+/* Mapa ao vivo: GPS parado, botão Centralizar */
+.pt-moto-marker.stale .pt-moto-rot { filter: grayscale(1) brightness(.8) drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
+.pt-moto-marker.stale .pt-marker-halo { animation: none; background: rgba(154, 163, 181, .18); }
+.pt-map-chip-warn { background: rgba(255, 196, 77, .16); border-color: rgba(255, 196, 77, .45); color: #FFD27A; }
+.pt-map-recenter { position: absolute; right: 50px; bottom: 12px; z-index: 3; display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(8, 10, 16, .92); color: #F3F5FA; font: 700 13px/1 var(--p-body, system-ui); cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, .4); }
+.pt-map-recenter:hover { background: #151a26; }
+.pt-map-recenter:focus-visible { outline: 2px solid var(--lime, #C3EA5C); outline-offset: 2px; }
+.pt-map:has(.pt-map-recenter) .pt-map-brand { opacity: 0; }
