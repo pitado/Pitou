@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone pequeno da notificação (branco, fundo transparente). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group android:translateX="5.2" android:translateY="9.1" android:scaleX="0.0217" android:scaleY="0.0217">
+        <path android:pathData="M40,-184H440A184,184 0 0,1 440,184H276A92,92 0 0,0 184,276V360A92,92 0 0,1 0,360V276A276,276 0 0,1 276,0H440" android:strokeColor="#FFFFFFFF" android:strokeWidth="110" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M374,0a66,66 0 1,0 132,0a66,66 0 1,0 -132,0" android:fillColor="#FFFFFFFF" />
+    </group>
+</vector>
