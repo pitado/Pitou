@@ -10,6 +10,7 @@ import { brandStyle, type Theme } from "../../../lib/brand";
 import { amountToCharge, api, brl, paymentText, mapsLinks, phone, statusLabel, time, toPoint } from "../../components/client";
 import Radar, { bearingDeg, distanceText } from "../../components/Radar";
 import { distanceMeters } from "../../../lib/geo";
+import { nativeApp, nativeTracking } from "../../components/nativeApp";
 
 type Order = {
   id: string; number: number | null; customer_name: string; customer_phone: string | null; destination: string;
@@ -38,6 +39,10 @@ export default function CourierApp({ token }: { token: string }) {
   hasRouteRef.current = hasRoute;
   const dataRef = useRef<Data | null>(null);
   dataRef.current = data;
+  // Dentro do app Android, quem envia a localização é o próprio app (funciona com a tela bloqueada).
+  const native = useRef(false);
+  const nativeSince = useRef(0);
+  const nativePos = useRef<{ lat: number; lng: number } | null>(null);
 
   const load = useCallback(async () => {
     try { setData(await api<Data>(base)); setError(""); }
@@ -51,6 +56,7 @@ export default function CourierApp({ token }: { token: string }) {
   }, [load]);
 
   const stopGps = useCallback(async (notify = true) => {
+    if (native.current) { nativeApp()?.stopTracking(); native.current = false; }
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
     watch.current = null;
     wakeLock.current?.release().catch(() => {});
@@ -80,6 +86,12 @@ export default function CourierApp({ token }: { token: string }) {
   }, [gps.state, hasRoute, sendPosition]);
 
   const startGps = useCallback(() => {
+    const app = nativeApp();
+    if (app && app.startTracking(token)) {
+      native.current = true; nativeSince.current = Date.now();
+      setGps({ state: "starting" });
+      return;
+    }
     if (!("geolocation" in navigator)) { setGps({ state: "error", message: "Este celular não informa a localização pelo navegador." }); return; }
     if (watch.current !== null) return;
     setGps({ state: "starting" });
@@ -94,10 +106,29 @@ export default function CourierApp({ token }: { token: string }) {
       if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
       watch.current = null;
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
-  }, [sendPosition]);
+  }, [sendPosition, token]);
+  // App Android: acompanha o envio feito pelo app e retoma o rastreio que já estava ligado.
+  useEffect(() => {
+    if (!nativeApp()) return;
+    const sync = () => {
+      const s = nativeTracking();
+      if (!s) return;
+      if (s.running && s.token === token) {
+        native.current = true;
+        nativePos.current = s.latitude != null && s.longitude != null ? { lat: s.latitude, lng: s.longitude } : null;
+        setGps({ state: "on", accuracy: s.accuracy ?? undefined, sentAt: s.sentAt || undefined, message: s.error ?? undefined });
+      } else if (native.current && Date.now() - nativeSince.current > 15000) {
+        native.current = false;
+        setGps({ state: "error", message: s.error || "Permita a localização para o app Pitou e toque em Compartilhar localização." });
+      }
+    };
+    sync();
+    const t = setInterval(sync, 3000);
+    return () => clearInterval(t);
+  }, [token]);
   useEffect(() => () => { if (watch.current !== null) navigator.geolocation.clearWatch(watch.current); }, []);
   // Sem entrega em rota, o GPS para sozinho.
-  useEffect(() => { if (data && !hasRoute && watch.current !== null) stopGps(false); }, [data, hasRoute, stopGps]);
+  useEffect(() => { if (data && !hasRoute && (watch.current !== null || native.current)) stopGps(false); }, [data, hasRoute, stopGps]);
 
   async function setStatus(o: Order, status: string, code?: string): Promise<boolean> {
     setBusy(o.id); setError("");
@@ -138,7 +169,9 @@ export default function CourierApp({ token }: { token: string }) {
       </div>
       <p className="pt-small pt-muted">
         {!hasRoute ? "Quando você sair com um pedido, sua localização é enviada ao cliente e ao estabelecimento."
-          : gps.state === "on" ? `GPS ativo (precisão de ${gps.accuracy} m). Mantenha esta tela aberta durante a entrega.`
+          : gps.state === "on" ? (native.current
+            ? `GPS ativo${gps.accuracy ? ` (precisão de ${gps.accuracy} m)` : ""}. Pode bloquear a tela ou abrir o Waze: o app continua enviando.`
+            : `GPS ativo (precisão de ${gps.accuracy} m). Mantenha esta tela aberta durante a entrega.`)
           : gps.state === "starting" ? "Ativando o GPS…" : "Ative para o cliente ver você no mapa."}
       </p>
       {gps.message && <p className="pt-error">{gps.message}</p>}
@@ -151,7 +184,9 @@ export default function CourierApp({ token }: { token: string }) {
       const links = mapsLinks(point, o.destination);
       const toCharge = o.payment_method === "pago" ? null : amountToCharge(o);
       const pay = paymentText(o);
-      const me = lastPos.current && gps.state === "on" ? { lat: lastPos.current.latitude, lng: lastPos.current.longitude } : null;
+      const me = gps.state !== "on" ? null
+        : native.current ? nativePos.current
+        : lastPos.current ? { lat: lastPos.current.latitude, lng: lastPos.current.longitude } : null;
       const dist = point && me ? distanceMeters(me, point) : null;
       const step = o.status === "arrived" ? 3 : 2;
       return <div key={o.id} className="pt-card pt-stack">

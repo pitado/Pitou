@@ -1,0 +1,97 @@
+name: App Android no emulador
+# Roda o APK de teste num emulador Android contra uma cópia local do Pitou (Postgres descartável),
+# faz o fluxo do entregador com GPS simulado e guarda prints e vídeo (artefato pitou-android-emulador).
+on:
+  pull_request:
+    paths: ['android/**', 'app/entregador/**', 'app/components/nativeApp.ts', 'scripts/qa/android-*', '.github/workflows/android-emulator.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulador:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa
+          POSTGRES_DB: pitou_qa
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U qa -d pitou_qa"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://qa:qa@localhost:5432/pitou_qa
+      E2E_PSQL_URL: postgresql://qa:qa@localhost:5432/pitou_qa
+      NEON_LOCAL_ENDPOINT: http://127.0.0.1:4444/sql
+      E2E_BASE_URL: http://localhost:3000
+      E2E_MP_URL: http://127.0.0.1:4445
+      MERCADOPAGO_API_URL: http://127.0.0.1:4445
+      MERCADOPAGO_ACCESS_TOKEN: TEST-fake-token
+      MERCADOPAGO_WEBHOOK_SECRET: qa-local-only
+      PITOU_PUBLIC_URL: http://localhost:3000
+      PITOU_TRIAL_DAYS: '7'
+      NEXT_TELEMETRY_DISABLED: '1'
+      ANTHROPIC_API_KEY: qa-local-ai-only
+      ANTHROPIC_BASE_URL: http://127.0.0.1:4446
+      RESEND_API_KEY: qa-local-email-only
+      PITOU_EMAIL_FROM: QA <qa@pitou.test>
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar o APK de teste apontando para o servidor local
+        working-directory: android
+        env:
+          PITOU_SITE_URL: http://localhost:3000
+        run: ./gradlew --no-daemon assembleDebug
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Banco descartável
+        run: |
+          psql "$E2E_PSQL_URL" -v ON_ERROR_STOP=1 -f db/000_base.sql
+          for f in db/migrations/*.sql; do psql "$E2E_PSQL_URL" -v ON_ERROR_STOP=1 -f "$f"; done
+      - name: Subir o Pitou local
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund pg@8.16.3
+          mkdir -p qa-results/android
+          node scripts/qa/local-services.mjs >qa-results/android/services.log 2>&1 &
+          npx next start -p 3000 >qa-results/android/app.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/api/health && exit 0; sleep 2; done
+          cat qa-results/android/*.log; exit 1
+      - name: Ligar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulador Android 14 com o fluxo do entregador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/qa/android-emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pitou-android-emulador
+          path: qa-results/android/
+          retention-days: 30
