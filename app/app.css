@@ -283,6 +283,8 @@
 .pt-code-locked { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 24px; background: var(--card); border: 1px solid var(--line); }
 .pt-code-locked b { display: block; font-size: 15px; }
 .pt-code-locked small { color: var(--subtle); font-size: 13px; }
+.pt-code-locked .pt-code-art { margin-left: auto; flex: 0 0 auto; width: 96px; display: block; }
+.pt-code-locked .pt-code-art svg { display: block; width: 100%; height: auto; }
 .pt-code-locked .pt-code-icon { background: var(--lime); color: var(--lime-ink); }
 .pt-encontro h1 { font-size: clamp(34px, 9vw, 44px); letter-spacing: -.05em; }
 .pt-encontro > p { margin-top: 6px; color: var(--subtle); font-size: 16px; }
