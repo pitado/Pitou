@@ -55,6 +55,8 @@ import re, sys, xml.etree.ElementTree as ET
 i = int(sys.argv[1]); k = 0
 for n in ET.parse('/tmp/ui.xml').getroot().iter('node'):
     if n.get('class') == 'android.widget.EditText':
+        b = list(map(int, re.findall(r'\d+', n.get('bounds'))))
+        if not (b[2] > b[0] and 150 < (b[1]+b[3])//2 < 2300): continue   # só campos visíveis
         if k == i:
             b = list(map(int, re.findall(r'\d+', n.get('bounds')))); print((b[0]+b[2])//2, (b[1]+b[3])//2); break
         k += 1
@@ -73,6 +75,10 @@ adb reverse tcp:3000 tcp:3000
 adb install -r "$APK"
 for perm in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$perm 2>/dev/null; done
 adb shell settings put system screen_off_timeout 1800000
+# O emulador pode voltar de um snapshot com a tela apagada/bloqueada.
+adb shell input keyevent KEYCODE_WAKEUP; sleep 1
+adb shell wm dismiss-keyguard 2>/dev/null; adb shell input keyevent 82; sleep 1
+adb shell svc power stayon true
 geo -23.4253 -51.9386
 
 adb shell screenrecord --bit-rate 3000000 --time-limit 180 /sdcard/pitou.mp4 &
@@ -163,7 +169,8 @@ has_text "código de entrega" && ok "Cliente vê a moto no mapa e o código" || 
 # ---------- Chegada e código de entrega ----------
 open_url "$B/entregador/$COURIER_TOKEN"; sleep 8
 tap_text "Cheguei no endereço"; sleep 6
-tap_field 0 && adb shell input text "$DELIVERY_CODE"
+tap_text "Código de entrega de 4" || tap_field 0
+sleep 1; adb shell input text "$DELIVERY_CODE"
 sleep 1
 shot 15-codigo-digitado 2
 tap_text "Concluir entrega"
@@ -172,10 +179,12 @@ has_text "1 entregue" 6 && ok "Concluir com o código de entrega" || bad "Conclu
 adb shell dumpsys activity services $PKG | grep -q LocationService && bad "GPS desliga sozinho após a entrega" || ok "GPS desliga sozinho após a entrega"
 
 # ---------- Sem internet ----------
-adb shell svc wifi disable; adb shell svc data disable; sleep 3
+# O servidor chega pelo adb (adb reverse), então além de desligar a rede é preciso cortar esse túnel.
+adb shell svc wifi disable; adb shell svc data disable; adb reverse --remove tcp:3000; sleep 3
 open_url "$B/painel"
 shot 17-sem-internet 6
 has_text "Sem conexão" && ok "Tela de sem internet" || bad "Tela de sem internet"
+adb reverse tcp:3000 tcp:3000
 adb shell svc wifi enable; adb shell svc data enable
 shot 18-voltou-internet 15
 has_text "Novo pedido" 6 && ok "Recarrega sozinho quando a internet volta" || bad "Recarrega sozinho quando a internet volta"
