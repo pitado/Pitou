@@ -43,6 +43,8 @@ class PitouBridge(private val activity: MainActivity) {
             .put("token", s.token ?: JSONObject.NULL)
             .put("sentAt", s.sentAt)
             .put("accuracy", s.accuracy ?: JSONObject.NULL)
+            .put("latitude", s.latitude ?: JSONObject.NULL)
+            .put("longitude", s.longitude ?: JSONObject.NULL)
             .put("error", s.error ?: JSONObject.NULL)
             .toString()
     }

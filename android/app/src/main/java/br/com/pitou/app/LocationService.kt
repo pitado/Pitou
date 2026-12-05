@@ -38,6 +38,8 @@ class LocationService : Service(), LocationListener {
         @Volatile var token: String? = null
         @Volatile var sentAt = 0L
         @Volatile var accuracy: Int? = null
+        @Volatile var latitude: Double? = null
+        @Volatile var longitude: Double? = null
         @Volatile var error: String? = null
     }
 
@@ -147,6 +149,8 @@ class LocationService : Service(), LocationListener {
         if (prevStale || location.accuracy <= prev!!.accuracy * 1.5f || location.provider == LocationManager.GPS_PROVIDER) {
             lastLocation = location
             state.accuracy = location.accuracy.toInt()
+            state.latitude = location.latitude
+            state.longitude = location.longitude
             maybeSend()
         }
     }

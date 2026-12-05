@@ -42,6 +42,7 @@ export default function CourierApp({ token }: { token: string }) {
   // Dentro do app Android, quem envia a localização é o próprio app (funciona com a tela bloqueada).
   const native = useRef(false);
   const nativeSince = useRef(0);
+  const nativePos = useRef<{ lat: number; lng: number } | null>(null);
 
   const load = useCallback(async () => {
     try { setData(await api<Data>(base)); setError(""); }
@@ -114,6 +115,7 @@ export default function CourierApp({ token }: { token: string }) {
       if (!s) return;
       if (s.running && s.token === token) {
         native.current = true;
+        nativePos.current = s.latitude != null && s.longitude != null ? { lat: s.latitude, lng: s.longitude } : null;
         setGps({ state: "on", accuracy: s.accuracy ?? undefined, sentAt: s.sentAt || undefined, message: s.error ?? undefined });
       } else if (native.current && Date.now() - nativeSince.current > 15000) {
         native.current = false;
@@ -182,7 +184,9 @@ export default function CourierApp({ token }: { token: string }) {
       const links = mapsLinks(point, o.destination);
       const toCharge = o.payment_method === "pago" ? null : amountToCharge(o);
       const pay = paymentText(o);
-      const me = lastPos.current && gps.state === "on" ? { lat: lastPos.current.latitude, lng: lastPos.current.longitude } : null;
+      const me = gps.state !== "on" ? null
+        : native.current ? nativePos.current
+        : lastPos.current ? { lat: lastPos.current.latitude, lng: lastPos.current.longitude } : null;
       const dist = point && me ? distanceMeters(me, point) : null;
       const step = o.status === "arrived" ? 3 : 2;
       return <div key={o.id} className="pt-card pt-stack">

@@ -2,7 +2,7 @@
  * Ponte com o app Android do Pitou (pasta android/). Dentro do app, a página ganha
  * `window.PitouAndroid`; no navegador comum, tudo aqui devolve null.
  */
-export type NativeTracking = { running: boolean; token: string | null; sentAt: number; accuracy: number | null; error: string | null };
+export type NativeTracking = { running: boolean; token: string | null; sentAt: number; accuracy: number | null; error: string | null; latitude?: number | null; longitude?: number | null };
 type Bridge = {
   version(): string;
   startTracking(token: string): boolean;
