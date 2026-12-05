@@ -117,3 +117,10 @@ ok = lat is not None and abs(float(lat) - -23.4190) < 0.0006 and abs(float(lng) 
 print('GPS com tela bloqueada:', 'OK' if ok else 'FALHOU', d)
 sys.exit(0 if ok else 1)
 PY
+status=$?
+# Prints também no log (em base64, reduzidos), para quem não consegue baixar o artefato.
+for f in "$OUT"/*.png; do
+  j="${f%.png}.jpg"; convert "$f" -resize 50% -quality 82 "$j" 2>/dev/null || cp "$f" "$j"
+  echo "PITOU_IMG_BEGIN $(basename "$j")"; base64 -w0 "$j"; echo; echo "PITOU_IMG_END"
+done
+exit $status

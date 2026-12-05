@@ -28,6 +28,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Compilar APK de teste (instala direto no celular)
         run: ./gradlew --no-daemon assembleDebug lintDebug
+      - name: APK no log (base64), para baixar sem o artefato
+        run: echo "PITOU_APK_BEGIN"; base64 -w0 app/build/outputs/apk/debug/app-debug.apk; echo; echo "PITOU_APK_END"
       - name: Preparar chave de envio da Play Store
         id: keystore
         env:
