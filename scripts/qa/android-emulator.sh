@@ -14,7 +14,7 @@ printf '| Função | Resultado |\n|---|---|\n' > "$RES"
 FAILS=0
 log() { echo "== $*"; }
 ok() { echo "| $1 | OK |" >> "$RES"; log "OK $1"; }
-bad() { echo "| $1 | FALHOU${2:+ ($2)} |" >> "$RES"; log "FALHOU $1 $2"; FAILS=$((FAILS+1)); }
+bad() { echo "| $1 | FALHOU${2:+ ($2)} |" >> "$RES"; log "FALHOU $1 ${2:-}"; FAILS=$((FAILS+1)); }
 shot() { sleep "${2:-0}"; adb exec-out screencap -p > "$OUT/$1.png"; log "print $1"; }
 open_url() { adb shell am start -a android.intent.action.VIEW -d "$1" -n $ACT >/dev/null; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null; }
@@ -106,6 +106,9 @@ else bad "Formulário de novo pedido" "botão não encontrado"; fi
 for tab in "Histórico:04-historico" "Entregadores:05-entregadores" "Clientes e cashback:06-clientes" "Cardápio digital:07-cardapio-painel" "Sua marca:08-sua-marca" "Conta e plano:09-conta-e-plano"; do
   name=${tab%%:*}; file=${tab##*:}
   top; sleep 1
+  # As abas rolam para o lado: se a aba não está visível, arrasta a fileira de abas para a esquerda.
+  if ! has_text "$name" 1; then adb shell input swipe 1000 417 150 417 300; sleep 1; fi
+  if ! has_text "$name" 1; then adb shell input swipe 1000 417 150 417 300; sleep 1; fi
   if tap_text "$name"; then shot "$file" 5; ok "Aba $name"; else bad "Aba $name"; fi
   if [ "$name" = "Histórico" ]; then
     adb shell rm -f /sdcard/Download/pitou-entregas*.csv
