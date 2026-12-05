@@ -124,9 +124,10 @@ class MainActivity : Activity() {
     private fun prefs() = getSharedPreferences("pitou", MODE_PRIVATE)
 
     fun isPitou(uri: Uri): Boolean {
-        if (uri.scheme != "https") return false
         val host = uri.host ?: return false
-        return host == site.host || host == "pitou.com.br" || host == "www.pitou.com.br"
+        // O próprio endereço configurado (no teste do emulador é http://localhost:3000).
+        if (uri.scheme == site.scheme && host == site.host && uri.port == site.port) return true
+        return uri.scheme == "https" && (host == "pitou.com.br" || host == "www.pitou.com.br")
     }
 
     // ---------- Rastreio (chamado pela ponte JavaScript) ----------
