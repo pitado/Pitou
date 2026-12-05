@@ -4,12 +4,18 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
+import android.content.res.ColorStateList
+import android.net.ConnectivityManager
+import android.net.Network
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -23,6 +29,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ProgressBar
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
 
@@ -33,6 +40,11 @@ import android.window.OnBackInvokedDispatcher
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
+    private lateinit var progress: ProgressBar
+    /** Endereço que não abriu por falta de internet; recarrega sozinho quando a conexão volta. */
+    private var failedUrl: String? = null
+    private var cameraUri: Uri? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private val site: Uri = Uri.parse(BuildConfig.SITE_URL)
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -47,6 +59,14 @@ class MainActivity : Activity() {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#080A10")) }
         webView = WebView(this).apply { setBackgroundColor(Color.parseColor("#080A10")) }
         root.addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // Barrinha verde no topo enquanto a página carrega.
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progressTintList = ColorStateList.valueOf(Color.parseColor("#C3EA5C"))
+            progressBackgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+            visibility = View.GONE
+        }
+        root.addView(progress, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (3 * resources.displayMetrics.density).toInt(), Gravity.TOP))
         setContentView(root)
         applySystemBarInsets(root)
 
@@ -67,6 +87,10 @@ class MainActivity : Activity() {
         webView.addJavascriptInterface(PitouBridge(this), "PitouAndroid")
         webView.webViewClient = PitouWebClient()
         webView.webChromeClient = PitouChromeClient()
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            Downloads.handle(this, url, userAgent, contentDisposition, mimeType)
+        }
+        watchNetwork()
 
         registerBack()
 
@@ -99,6 +123,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        networkCallback?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         webView.destroy()
         super.onDestroy()
     }
@@ -179,10 +204,14 @@ class MainActivity : Activity() {
         if (requestCode != REQ_FILE) return
         val result = WebChromeClient.FileChooserParams.parseResult(resultCode, data)
         val multiple = data?.clipData
+        val photo = cameraUri
+        cameraUri = null
         val uris = when {
-            resultCode != RESULT_OK -> null
+            resultCode != RESULT_OK -> { photo?.let { contentResolver.delete(it, null, null) }; null }
             multiple != null -> Array(multiple.itemCount) { multiple.getItemAt(it).uri }
-            else -> result
+            result != null -> { photo?.let { contentResolver.delete(it, null, null) }; result }
+            photo != null -> arrayOf(photo) // foto tirada com a câmera
+            else -> null
         }
         fileCallback?.onReceiveValue(uris)
         fileCallback = null
@@ -239,13 +268,47 @@ class MainActivity : Activity() {
         }
 
         override fun onPageFinished(view: WebView, url: String) {
+            if (url.startsWith("http") && url != failedUrl) failedUrl = null
             rememberArea(url)
             CookieManager.getInstance().flush()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) view.loadDataWithBaseURL(null, offlinePage(request.url.toString()), "text/html", "utf-8", null)
+            if (request.isForMainFrame) {
+                failedUrl = request.url.toString()
+                view.loadDataWithBaseURL(null, offlinePage(request.url.toString()), "text/html", "utf-8", null)
+            }
         }
+    }
+
+    private fun cameraIntent(): Intent? {
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "pitou-${System.currentTimeMillis()}.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+        }
+        val uri = try { contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) } catch (_: Exception) { null } ?: return null
+        cameraUri = uri
+        return Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    }
+
+    /** Sem internet: quando a conexão volta, recarrega a página que falhou. */
+    private fun watchNetwork() {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                runOnUiThread { failedUrl?.let { failedUrl = null; webView.loadUrl(it) } }
+            }
+        }
+        try { cm.registerDefaultNetworkCallback(cb); networkCallback = cb } catch (_: Exception) {}
+    }
+
+    /** Texto da área de transferência, para o botão "Colar do WhatsApp" (o WebView não deixa a página ler). */
+    fun readClipboard(): String {
+        val cm = getSystemService(android.content.ClipboardManager::class.java) ?: return ""
+        val clip = cm.primaryClip ?: return ""
+        if (clip.itemCount == 0) return ""
+        return clip.getItemAt(0).coerceToText(this)?.toString().orEmpty()
     }
 
     private fun offlinePage(retryUrl: String): String {
@@ -266,11 +329,22 @@ class MainActivity : Activity() {
             requestPermissions(locationPermissions(), REQ_LOCATION_FOR_PAGE)
         }
 
+        override fun onProgressChanged(view: WebView, newProgress: Int) {
+            progress.progress = newProgress
+            progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+        }
+
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
             fileCallback?.onReceiveValue(null)
             fileCallback = callback
-            val intent = params.createIntent().apply {
+            val picker = params.createIntent().apply {
                 if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            // Quando a página aceita imagem (foto do cardápio, logo), oferece também tirar a foto na hora.
+            val acceptsImage = params.acceptTypes.any { it.isBlank() || it.startsWith("image/") }
+            val camera = if (acceptsImage && Build.VERSION.SDK_INT >= 29) cameraIntent() else null
+            val intent = if (camera == null) picker else Intent.createChooser(picker, null).apply {
+                putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camera))
             }
             return try {
                 @Suppress("DEPRECATION")

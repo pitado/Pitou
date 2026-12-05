@@ -24,6 +24,16 @@ class PitouBridge(private val activity: MainActivity) {
         activity.runOnUiThread { activity.stopTracking() }
     }
 
+    /** Lê a área de transferência (só quando a pessoa toca em colar). */
+    @JavascriptInterface
+    fun readClipboard(): String {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var text = ""
+        activity.runOnUiThread { text = try { activity.readClipboard() } catch (_: Exception) { "" }; latch.countDown() }
+        latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
+        return text
+    }
+
     /** Estado do rastreio, em JSON: { running, token, sentAt, accuracy, error }. */
     @JavascriptInterface
     fun trackingStatus(): String {

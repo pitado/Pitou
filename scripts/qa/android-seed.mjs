@@ -26,6 +26,23 @@ const o = await call("/api/painel/orders", {
   destination_latitude: -23.4180, destination_longitude: -51.9330, total_amount: "52,90", delivery_fee: "6",
   payment_method: "pix", courier_id: courier.id,
 });
+// Cardápio digital com alguns itens (o complemento é ligado direto no banco local).
+for (const [name, price, category] of [["Pizza Margherita", "49,90", "Pizzas"], ["Pizza Calabresa", "52,90", "Pizzas"], ["Guaraná 2 L", "12,00", "Bebidas"]])
+  await call("/api/painel/menu", { name, price, category, description: "Feita na hora" }).catch(e => console.error(e.message));
+let slug = (await call("/api/painel")).establishment?.slug || "";
+if (process.env.E2E_PSQL_URL) {
+  try {
+    const { default: pg } = await import("pg");
+    const db = new pg.Client({ connectionString: process.env.E2E_PSQL_URL }); await db.connect();
+    await db.query("UPDATE establishments SET menu_enabled=true WHERE slug=$1", [slug]); await db.end();
+  } catch (e) { console.error("menu_enabled:", e.message); }
+}
+// Código de entrega (o mesmo cálculo do servidor) para o entregador digitar no teste.
+const { createHash } = await import("node:crypto");
+const secret = process.env.DELIVERY_CODE_SECRET || process.env.DATABASE_URL || "";
+const hex = createHash("sha256").update(`pitou-codigo-entrega:${secret}:${String(o.order.tracking_token).toLowerCase()}`).digest("hex");
+console.log(`DELIVERY_CODE=${String(parseInt(hex.slice(0, 12), 16) % 10000).padStart(4, "0")}`);
+console.log(`MENU_SLUG=${slug}`);
 console.log(`OWNER_EMAIL=${email}`);
 console.log(`OWNER_PASSWORD=${password}`);
 console.log(`COURIER_TOKEN=${token}`);

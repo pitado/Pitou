@@ -1,5 +1,6 @@
 "use client";
 
+import { readClipboardText } from "../components/nativeApp";
 import { can } from "../../lib/roles";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -676,7 +677,7 @@ function NewOrderDialog({ data, initial, onClose, onCreated }: { data: Overview;
   async function openPaste() {
     setPasting(true);
     try {
-      const value = await navigator.clipboard.readText();
+      const value = await readClipboardText();
       if (value.trim()) { setPasted(value); applyText(value); }
     } catch { /* sem permissão: a pessoa cola no campo */ }
   }

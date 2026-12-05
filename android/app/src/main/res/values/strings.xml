@@ -11,4 +11,7 @@
     <string name="offline_text">Confira a internet do celular e tente de novo.</string>
     <string name="offline_retry">Tentar de novo</string>
     <string name="no_app_for_link">Nenhum app neste celular abre esse link.</string>
+    <string name="download_started">Baixando %1$s…</string>
+    <string name="download_saved">%1$s salvo em Downloads.</string>
+    <string name="download_failed">Não foi possível baixar o arquivo.</string>
 </resources>

@@ -8,6 +8,7 @@ type Bridge = {
   startTracking(token: string): boolean;
   stopTracking(): void;
   trackingStatus(): string;
+  readClipboard?(): string;
 };
 
 export function nativeApp(): Bridge | null {
@@ -20,4 +21,11 @@ export function nativeTracking(): NativeTracking | null {
   const bridge = nativeApp();
   if (!bridge) return null;
   try { return JSON.parse(bridge.trackingStatus()) as NativeTracking; } catch { return null; }
+}
+
+/** No app Android, lê a área de transferência pelo próprio app (o WebView bloqueia navigator.clipboard.readText). */
+export async function readClipboardText(): Promise<string> {
+  const bridge = nativeApp();
+  if (bridge?.readClipboard) return bridge.readClipboard();
+  return navigator.clipboard.readText();
 }
