@@ -167,7 +167,9 @@ export default function CourierApp({ token }: { token: string }) {
       </div>
       <p className="pt-small pt-muted">
         {!hasRoute ? "Quando você sair com um pedido, sua localização é enviada ao cliente e ao estabelecimento."
-          : gps.state === "on" ? `GPS ativo (precisão de ${gps.accuracy} m). Mantenha esta tela aberta durante a entrega.`
+          : gps.state === "on" ? (native.current
+            ? `GPS ativo${gps.accuracy ? ` (precisão de ${gps.accuracy} m)` : ""}. Pode bloquear a tela ou abrir o Waze: o app continua enviando.`
+            : `GPS ativo (precisão de ${gps.accuracy} m). Mantenha esta tela aberta durante a entrega.`)
           : gps.state === "starting" ? "Ativando o GPS…" : "Ative para o cliente ver você no mapa."}
       </p>
       {gps.message && <p className="pt-error">{gps.message}</p>}
