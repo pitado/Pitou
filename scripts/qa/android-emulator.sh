@@ -94,7 +94,13 @@ adb shell input keyevent KEYCODE_SLEEP
 for p in "-23.4240 -51.9375" "-23.4228 -51.9364" "-23.4215 -51.9352" "-23.4200 -51.9343" "-23.4190 -51.9336"; do
   geo $p; sleep 9
 done
-node scripts/qa/android-courier-check.mjs "$OWNER_EMAIL" "$OWNER_PASSWORD" | tee "$OUT/posicao-com-tela-bloqueada.json"
+# O app envia a cada 8 s: espera até ~40 s a última posição chegar, ainda com a tela desligada.
+for _ in 1 2 3 4 5; do
+  node scripts/qa/android-courier-check.mjs "$OWNER_EMAIL" "$OWNER_PASSWORD" > "$OUT/posicao-com-tela-bloqueada.json"
+  grep -q '"last_latitude":-23.419[,0-9]' "$OUT/posicao-com-tela-bloqueada.json" && break
+  sleep 8
+done
+cat "$OUT/posicao-com-tela-bloqueada.json"
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard 2>/dev/null || adb shell input keyevent 82
 
