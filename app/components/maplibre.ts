@@ -32,10 +32,31 @@ async function publicToken(): Promise<string | null> {
   } catch { return null; }
 }
 
+// Confere o token antes de usar o Mapbox: se ele foi revogado, está restrito a outro domínio ou a
+// cota acabou, o mapa cairia numa tela vazia. Aqui a resposta do estilo decide; em caso de falha,
+// o app usa o mapa grátis. O navegador reaproveita essa resposta quando o Mapbox pede o estilo.
+async function mapboxReachable(token: string) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    const res = await fetch(`https://api.mapbox.com/styles/v1/${MAPBOX_STYLE.replace("mapbox://styles/", "")}?access_token=${encodeURIComponent(token)}`, { signal: ctrl.signal });
+    clearTimeout(timer);
+    return res.ok;
+  } catch { return false; }
+}
+
+/** O navegador consegue desenhar mapas (WebGL)? Sem isso, mostramos um aviso no lugar do mapa. */
+export function webglAvailable() {
+  try {
+    const c = document.createElement("canvas");
+    return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch { return false; }
+}
+
 export function loadMapEngine(): Promise<Engine> {
   if (!engine) engine = (async () => {
     const token = await publicToken();
-    if (token) {
+    if (token && await mapboxReachable(token)) {
       try {
         const mod = await import("mapbox-gl");
         const lib = (mod.default || mod) as unknown as typeof maplibregl & { accessToken: string };

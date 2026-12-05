@@ -5,7 +5,7 @@ import type { Map as LibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map-markers.css";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { loadMapEngine } from "./maplibre";
+import { loadMapEngine, webglAvailable } from "./maplibre";
 import { collapseAttribution, motoSvg, moveMoto, storeSvg } from "./mapMarkers";
 import { paintPitou } from "./LiveMap";
 
@@ -22,6 +22,9 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
   const markers = useRef(new Map<string, Marker>());
   const fitted = useRef("");
   const [ready, setReady] = useState(false);
+  const [noWebgl, setNoWebgl] = useState(false);
+  // Depois que a pessoa mexe no mapa, ele não se reenquadra sozinho quando chega alguém novo.
+  const touched = useRef(false);
   const hasPoint = couriers.length > 0 || stops.length > 0 || Boolean(store);
   const first = useRef<Point | null>(null);
   first.current = couriers[0]?.point || stops[0]?.point || store || null;
@@ -30,14 +33,21 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
 
   useEffect(() => {
     if (!hasPoint || map.current || !box.current) return;
+    if (!webglAvailable()) { setNoWebgl(true); return; }
     let cancelled = false;
     (async () => {
       const { lib, style } = await loadMapEngine();
       if (cancelled || !box.current || !first.current) return;
-      const instance = new lib.Map({
-        container: box.current, style,
-        center: [first.current.lng, first.current.lat], zoom: 13, attributionControl: false,
-      });
+      let instance: LibreMap;
+      try {
+        instance = new lib.Map({
+          container: box.current, style,
+          center: [first.current.lng, first.current.lat], zoom: 13, attributionControl: false,
+        });
+      } catch { setNoWebgl(true); return; }
+      const byUser = (e: { originalEvent?: unknown }) => { if (e.originalEvent) touched.current = true; };
+      instance.on("dragstart", byUser);
+      instance.on("zoomstart", byUser);
       instance.addControl(new lib.AttributionControl({ compact: true }), "bottom-left");
       instance.addControl(new lib.NavigationControl({ showCompass: false }), "bottom-right");
       instance.dragRotate.disable();
@@ -88,7 +98,9 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
       }
       const key = [...wanted.keys()].sort().join("|");
       if (wanted.size && key !== fitted.current) {
+        const firstFit = !fitted.current;
         fitted.current = key;
+        if (touched.current && !firstFit) return;
         const pts = [...wanted.values()].map(w => w.point);
         if (pts.length === 1) instance.easeTo({ center: [pts[0].lng, pts[0].lat], zoom: 14 });
         else {
@@ -105,5 +117,6 @@ export default function FleetMap({ couriers, stops = [], store, height, emptyTex
     <div ref={box} className="pt-map-canvas" />
     {hasPoint && <img className="pt-map-brand" src="/brand/pitou-logo-horizontal.svg" alt="" aria-hidden="true" />}
     {!hasPoint && <div className="pt-map-empty">{emptyText || "Nenhuma posição para mostrar ainda."}</div>}
+    {hasPoint && noWebgl && <div className="pt-map-empty">Este navegador não consegue mostrar o mapa.</div>}
   </div>;
 }

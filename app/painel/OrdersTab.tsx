@@ -478,6 +478,7 @@ function OrderDetail({ order: o, data, now, refresh, onRepeat }: { order: Order;
       </div>}
       {isActive && <LiveMap courier={o.status !== "preparing" ? courierPoint : null} destination={destination} store={storePoint} logo={e.logo_url}
         routeToken={o.status !== "preparing" ? o.tracking_token : null}
+        updatedAt={o.status !== "preparing" ? o.location_at : null}
         emptyText={o.status === "preparing" ? "O mapa aparece quando o entregador sair com o pedido." : "Aguardando o GPS do entregador. Peça para ele abrir o link e tocar em Compartilhar localização."} />}
       {isActive && o.status !== "preparing" && <p className="pt-small pt-muted">
         {courierPoint ? `GPS do entregador atualizado há ${gpsAge}s.` : "O entregador ainda não está compartilhando a localização."}

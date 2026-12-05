@@ -70,20 +70,46 @@ export function metersBetween(a: Point, b: Point) {
 }
 
 const running = new WeakMap<object, number>();
-/** Desliza o marcador até o novo ponto e gira a moto para a direção do movimento. */
-export function moveMoto(marker: MovableMarker, el: HTMLElement, to: Point, ms = 1400) {
+const lastMove = new WeakMap<object, number>();
+
+/** Desliza o marcador até o novo ponto e gira a moto para a direção do movimento.
+ *  Com `path` (lng, lat), a moto anda pela rua em vez de cortar em linha reta pelos quarteirões.
+ *  Sem `ms`, a animação dura o intervalo entre uma posição e outra (até 9 s), para a moto andar
+ *  sem parar entre os envios do GPS, como nos apps de entrega. `onFrame` recebe a posição a cada quadro. */
+export function moveMoto(marker: MovableMarker, el: HTMLElement, to: Point, opts: { ms?: number; path?: [number, number][]; onFrame?: (p: [number, number]) => void } = {}) {
   const from = marker.getLngLat();
-  const start = { lat: from.lat, lng: from.lng };
-  const dist = metersBetween(start, to);
-  if (dist > 3) el.style.setProperty("--heading", `${headingDeg(start, to)}deg`);
+  const start: [number, number] = [from.lng, from.lat];
+  const path: [number, number][] = opts.path && opts.path.length >= 2 ? opts.path : [start, [to.lng, to.lat]];
+  const segs = path.slice(1).map((p, i) => metersBetween({ lng: path[i][0], lat: path[i][1] }, { lng: p[0], lat: p[1] }));
+  const total = segs.reduce((a, b) => a + b, 0);
+  // Mesma posição de novo (a tela consultou antes do GPS mandar outra): nada a fazer.
+  if (total < 0.5 && running.has(marker)) return;
+  const now0 = performance.now();
+  const gap = now0 - (lastMove.get(marker) ?? now0 - 1400);
+  if (total >= 0.5) lastMove.set(marker, now0);
+  const ms = opts.ms ?? Math.max(900, Math.min(9000, gap * .95));
   const prev = running.get(marker);
   if (prev) cancelAnimationFrame(prev);
+  const end = path[path.length - 1];
+  const heading = (i: number) => headingDeg({ lng: path[i][0], lat: path[i][1] }, { lng: path[i + 1][0], lat: path[i + 1][1] });
   const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (dist < 0.5 || dist > 3000 || reduce) { marker.setLngLat([to.lng, to.lat]); return; }
-  const t0 = performance.now();
+  if (total < 0.5 || total > 3000 || reduce) {
+    let last = segs.length - 1;
+    while (last > 0 && segs[last] <= 1) last--;
+    if (total > 3) el.style.setProperty("--heading", `${heading(last)}deg`);
+    marker.setLngLat(end); opts.onFrame?.(end); return;
+  }
+  let shownSeg = -1;
   const step = (now: number) => {
-    const t = Math.min(1, (now - t0) / ms), e = t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-    marker.setLngLat([start.lng + (to.lng - start.lng) * e, start.lat + (to.lat - start.lat) * e]);
+    // Velocidade constante: anda como um veículo, sem acelerar e frear a cada posição do GPS.
+    const t = Math.min(1, (now - now0) / ms);
+    let d = t * total, i = 0;
+    while (i < segs.length - 1 && d > segs[i]) { d -= segs[i]; i++; }
+    const k = segs[i] ? Math.min(1, d / segs[i]) : 1;
+    const p: [number, number] = [path[i][0] + (path[i + 1][0] - path[i][0]) * k, path[i][1] + (path[i + 1][1] - path[i][1]) * k];
+    if (i !== shownSeg && segs[i] > 1) { shownSeg = i; el.style.setProperty("--heading", `${heading(i)}deg`); }
+    marker.setLngLat(p);
+    opts.onFrame?.(p);
     if (t < 1) running.set(marker, requestAnimationFrame(step)); else running.delete(marker);
   };
   running.set(marker, requestAnimationFrame(step));
