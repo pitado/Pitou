@@ -107,8 +107,7 @@ for tab in "Histórico:04-historico" "Entregadores:05-entregadores" "Clientes e 
   name=${tab%%:*}; file=${tab##*:}
   top; sleep 1
   # As abas rolam para o lado: se a aba não está visível, arrasta a fileira de abas para a esquerda.
-  if ! has_text "$name" 1; then adb shell input swipe 1000 417 150 417 300; sleep 1; fi
-  if ! has_text "$name" 1; then adb shell input swipe 1000 417 150 417 300; sleep 1; fi
+  case "$name" in "Cardápio digital"|"Sua marca"|"Conta e plano") adb shell input swipe 1000 417 150 417 300; sleep 1 ;; esac
   if tap_text "$name"; then shot "$file" 5; ok "Aba $name"; else bad "Aba $name"; fi
   if [ "$name" = "Histórico" ]; then
     adb shell rm -f /sdcard/Download/pitou-entregas*.csv
