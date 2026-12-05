@@ -195,6 +195,8 @@ class MainActivity : Activity() {
         }
     }
 
+    // Android 13+ usa o OnBackInvokedCallback registrado acima; isto cobre só os anteriores.
+    @SuppressLint("GestureBackNavigation")
     @Deprecated("Usado só antes do Android 13")
     override fun onBackPressed() = goBackOrLeave()
 
