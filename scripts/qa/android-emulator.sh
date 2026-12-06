@@ -28,6 +28,26 @@ bad() {
 }
 shot() { sleep "${2:-0}"; adb exec-out screencap -p > "$OUT/$1.png"; log "print $1"; }
 open_url() { adb shell am start -a android.intent.action.VIEW -d "$1" -n $ACT >/dev/null; }
+# Abre o app e confere que ficou na frente (logo após o boot o launcher às vezes passa por cima).
+start_app() {
+  for _ in 1 2 3; do
+    adb shell am start -n $ACT >/dev/null; sleep 4
+    adb shell dumpsys activity activities 2>/dev/null | grep -q "topResumedActivity.*$PKG" && return 0
+    log "app não ficou na frente, abrindo de novo"
+  done
+}
+# Toca no campo $1 e digita $2. Com $3=check, confere o que ficou no campo e redigita se o teclado
+# engoliu ou trocou letras (acontece na primeira digitação depois do boot).
+type_field() {
+  for _ in 1 2 3; do
+    tap_field "$1" || return 1; sleep 1.5
+    adb shell input keycombination KEYCODE_CTRL_LEFT KEYCODE_A 2>/dev/null; adb shell input keyevent KEYCODE_DEL
+    adb shell input text "$2"; sleep 1
+    [ "${3:-}" = check ] || return 0
+    dump; grep -qF "text=\"$2\"" /tmp/ui.xml && return 0
+    log "campo $1 ficou diferente do digitado, tentando de novo"
+  done
+}
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null; }
 # Está na tela algum texto que contém $1?
 has_text() {
@@ -96,6 +116,11 @@ adb shell wm dismiss-keyguard 2>/dev/null; adb shell input keyevent 82; sleep 1
 adb shell svc power stayon true
 geo -23.4253 -51.9386
 
+# Logo depois do boot o Google Play Services se atualiza e reinicia, e o Android mata junto os apps que
+# usam as fontes dele (a WebView). Espera o aparelho ter uns 3 minutos de ligado antes de começar.
+while [ "$(adb shell cut -d. -f1 /proc/uptime | tr -d '\r')" -lt 180 ]; do sleep 5; done
+log "aparelho ligado há $(adb shell cut -d. -f1 /proc/uptime | tr -d '\r') s"
+
 adb shell screenrecord --bit-rate 3000000 --time-limit 180 /sdcard/pitou.mp4 &
 REC=$!
 
@@ -103,14 +128,14 @@ REC=$!
 adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell input swipe 540 2000 540 600 300
 shot 00-icone-gaveta 3
-adb shell input keyevent KEYCODE_HOME
+adb shell input keyevent KEYCODE_HOME; sleep 4   # deixa o launcher assentar antes de abrir o app
 
 # ---------- Login ----------
-adb shell am start -n $ACT >/dev/null
+start_app
 shot 01-entrar 12
 has_text "Bem-vindo ao Pitou" && ok "Primeiro acesso abre direto na tela de entrar (sem página inicial)" || bad "Abrir o app (tela de login)"
-tap_field 0 && adb shell input text "$OWNER_EMAIL"
-tap_field 1 && adb shell input text "$OWNER_PASSWORD"
+type_field 0 "$OWNER_EMAIL" check
+type_field 1 "$OWNER_PASSWORD"
 adb shell input keyevent 66
 shot 02-painel-pedidos 12
 has_text "Novo pedido" 8 && ok "Login e painel de pedidos" || bad "Login e painel de pedidos"
@@ -159,7 +184,12 @@ adb shell cmd statusbar collapse
 adb shell wm dismiss-keyguard 2>/dev/null; adb shell input keyevent 82; sleep 1
 adb shell am start -n $ACT >/dev/null
 shot 02g-painel-pedidos-do-cardapio 8
-has_text "Juliana" 4 && ok "Painel mostra os pedidos do cardápio ao abrir" || bad "Painel mostra os pedidos do cardápio ao abrir"
+if has_text "Juliana" 4; then ok "Painel mostra os pedidos do cardápio ao abrir"
+else
+  # O cartão aparece no print; confere se o leitor de tela só estava com a árvore antiga (rolar atualiza).
+  adb shell input swipe 540 1400 540 1200 200; sleep 1; adb shell input swipe 540 1200 540 1400 200; sleep 2
+  has_text "Juliana" 3 && { log "leitor de tela só viu o cartão depois de rolar"; ok "Painel mostra os pedidos do cardápio ao abrir (leitor de tela após rolar)"; } || bad "Painel mostra os pedidos do cardápio ao abrir"
+fi
 
 # ---------- Novo pedido ----------
 if tap_text "Novo pedido" content; then
@@ -183,6 +213,10 @@ for tab in "Histórico:04-historico" "Entregadores:05-entregadores" "Cardápio:0
       else bad "Aba $name" "botão Mais não encontrado"; fi ;;
   esac
   if [ "$name" = "Histórico" ]; then
+    if tap_text "Filtros" content; then shot 04b-historico-filtros 2
+      has_text "Pagamento" 3 && ok "Histórico: filtros abrem no botão Filtros" || bad "Histórico: filtros abrem no botão Filtros"
+      tap_text "Filtros" content >/dev/null
+    else bad "Histórico: filtros abrem no botão Filtros" "botão não encontrado"; fi
     adb shell rm -f /sdcard/Download/pitou-entregas*.csv
     if tap_text "Baixar planilha"; then
       sleep 6
@@ -199,10 +233,24 @@ if [ -n "${MENU_SLUG:-}" ]; then
   has_text "Margherita" && ok "Cardápio digital do cliente" || bad "Cardápio digital do cliente"
 fi
 
-# ---------- Entregador ----------
-open_url "$B/entregador/$COURIER_TOKEN"
+# ---------- Entregador: entra pelo próprio app com telefone + código ----------
+# No painel, o botão "Código para o app" mostra o código (print); o teste usa um código gerado pela API.
+open_url "$B/painel"; sleep 8
+tap_text "Entregadores" nav >/dev/null; sleep 4
+if tap_text "Código para o app" content; then shot 05b-codigo-para-o-app 4; has_text "Enviar no WhatsApp" 3 && ok "Painel gera código do entregador para o app" || bad "Painel gera código do entregador para o app"
+else bad "Painel gera código do entregador para o app" "botão não encontrado"; fi
+eval "$(node scripts/qa/android-courier-code.mjs "$OWNER_EMAIL" "$OWNER_PASSWORD")"
+open_url "$B/entrar?entregador"
+shot 11a-login-entregador 8
+has_text "Entrar como entregador" 4 && ok "Tela de entrada do entregador no app" || bad "Tela de entrada do entregador no app"
+type_field 0 "$APP_PHONE"
+type_field 1 "$APP_CODE"
+adb shell input keyevent 66
 shot 11-entregador 10
-has_text "Saí para entrega" && ok "Link do entregador abre no app" || bad "Link do entregador abre no app"
+has_text "Saí para entrega" 6 && ok "Entregador entra no app com telefone e código" || bad "Entregador entra no app com telefone e código"
+# Fecha e abre o app: continua logado como entregador.
+adb shell am force-stop $PKG; sleep 2; adb shell am start -n $ACT >/dev/null; sleep 10
+has_text "Saí para entrega" 6 && ok "Entregador continua logado ao reabrir o app" || bad "Entregador continua logado ao reabrir o app"
 tap_text "Saí para entrega"
 shot 12-em-rota 12
 has_text "Pode bloquear a tela" 5 && ok "GPS do app ligado (aviso de tela bloqueada)" || bad "GPS do app ligado"
@@ -235,7 +283,9 @@ shot 14-cliente-mapa 12
 has_text "código de entrega" && ok "Cliente vê a moto no mapa e o código" || bad "Cliente acompanhando"
 
 # ---------- Chegada e código de entrega ----------
-open_url "$B/entregador/$COURIER_TOKEN"; sleep 8
+# Volta do link do cliente para a tela do entregador (botão voltar do Android).
+adb shell input keyevent KEYCODE_BACK; sleep 6
+has_text "Cheguei no endereço" 4 || { adb shell am force-stop $PKG; sleep 2; adb shell am start -n $ACT >/dev/null; sleep 10; }
 tap_text "Cheguei no endereço"; sleep 6
 tap_text "Código de entrega de 4" || tap_field 0
 sleep 1; adb shell input text "$DELIVERY_CODE"

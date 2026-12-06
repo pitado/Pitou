@@ -1,6 +1,6 @@
 "use client";
 
-import { nativeApp, readClipboardText } from "../components/nativeApp";
+import { nativeApp, readClipboardText, useInApp } from "../components/nativeApp";
 import { can } from "../../lib/roles";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -89,10 +89,12 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
   const [sound, setSound] = useState(false);
   const [inApp, setInApp] = useState(false);
   const alerted = useRef<Set<string> | null>(null);
+  // Layout de app: sem "Quadro" (precisa de tela larga), pedido abre em tela cheia e botão + flutuante.
+  const app = useInApp();
 
   useEffect(() => {
     const v = store("pitou-pedidos-view");
-    if (v === "lista" || v === "quadro" || v === "mapa") setView(v);
+    if (v === "lista" || v === "quadro" || v === "mapa") setView(v === "quadro" && /PitouAndroid/.test(navigator.userAgent) ? "lista" : v);
     const app = nativeApp();
     setInApp(Boolean(app?.startOrderAlerts));
     // No app Android, o alerta é do próprio app (toca com o app fechado e a tela bloqueada).
@@ -199,7 +201,7 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
     <div className="pt-card pt-toolbar">
       <div className="pt-segment" role="tablist" aria-label="Forma de ver os pedidos">
         <button role="tab" aria-selected={view === "lista"} onClick={() => chooseView("lista")}><List size={16} aria-hidden="true" /> Lista</button>
-        <button role="tab" aria-selected={view === "quadro"} onClick={() => chooseView("quadro")}><Columns3 size={16} aria-hidden="true" /> Quadro</button>
+        {!app && <button role="tab" aria-selected={view === "quadro"} onClick={() => chooseView("quadro")}><Columns3 size={16} aria-hidden="true" /> Quadro</button>}
         <button role="tab" aria-selected={view === "mapa"} onClick={() => chooseView("mapa")}><MapIcon size={16} aria-hidden="true" /> Mapa</button>
       </div>
       <label className="pt-search"><Search size={16} aria-hidden="true" /><input type="search" placeholder="Buscar cliente, endereço, telefone ou nº" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar pedidos" /></label>
@@ -212,7 +214,7 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
       <button className="pt-btn pt-btn-light pt-btn-sm" onClick={toggleSound} aria-pressed={sound} title="Tocar um alerta quando um pedido atrasar ou o cliente avisar que está pronto">
         {sound ? <Bell size={16} aria-hidden="true" /> : <BellOff size={16} aria-hidden="true" />} {inApp ? (sound ? "Alerta de pedidos ligado" : "Ligar alerta de pedidos") : sound ? "Alerta ligado" : "Alerta desligado"}
       </button>
-      <button className="pt-btn pt-btn-sm pt-toolbar-new" onClick={() => setCreating({})} title="Atalho: tecla N. Ou copie o pedido no WhatsApp e aperte Ctrl+V aqui."><Plus size={17} aria-hidden="true" /> Novo pedido</button>
+      <button className={"pt-btn pt-btn-sm pt-toolbar-new" + (app ? " pt-fab" : "")} aria-label="Novo pedido" onClick={() => setCreating({})} title="Atalho: tecla N. Ou copie o pedido no WhatsApp e aperte Ctrl+V aqui."><Plus size={17} aria-hidden="true" /> Novo pedido</button>
       <div className="pt-chips" role="group" aria-label="Filtrar pedidos">
         {chips.map(c => <button key={c.id} className={"pt-chip " + (c.tone || "")} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
           {c.label}{c.count != null && <b>{c.count}</b>}
@@ -224,11 +226,11 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
       <div className="pt-order-list">
         <p className="pt-section-label">Em andamento ({shownActive.length})</p>
         {shownActive.length === 0 && <div className="pt-card pt-empty">{activeOrders.length ? "Nenhum pedido com esse filtro." : "Nenhuma entrega em andamento."}</div>}
-        {shownActive.map(o => <OrderItem key={o.id} order={o} target={target} now={now} current={selected?.id === o.id} onClick={() => setSelectedId(o.id)} />)}
+        {shownActive.map(o => <OrderItem key={o.id} order={o} target={target} now={now} current={!app && selected?.id === o.id} onClick={() => app ? setDialogId(o.id) : setSelectedId(o.id)} />)}
         {shownFinished.length > 0 && <p className="pt-section-label">Finalizados nas últimas 12 horas</p>}
-        {shownFinished.map(o => <OrderItem key={o.id} order={o} target={target} now={now} current={selected?.id === o.id} onClick={() => setSelectedId(o.id)} />)}
+        {shownFinished.map(o => <OrderItem key={o.id} order={o} target={target} now={now} current={!app && selected?.id === o.id} onClick={() => app ? setDialogId(o.id) : setSelectedId(o.id)} />)}
       </div>
-      {selected ? <OrderDetail key={selected.id} order={selected} data={data} now={now} refresh={refresh} onRepeat={d => setCreating(d)} />
+      {app ? null : selected ? <OrderDetail key={selected.id} order={selected} data={data} now={now} refresh={refresh} onRepeat={d => setCreating(d)} />
         : <div className="pt-card pt-empty"><b>Nenhum pedido ainda</b><span>Crie o primeiro pedido para acompanhar a entrega em tempo real.</span></div>}
     </div>}
 

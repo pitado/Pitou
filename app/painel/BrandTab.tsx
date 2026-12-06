@@ -258,7 +258,7 @@ export default function BrandTab({ data, refresh, onLive }: {
         <div className="pt-between">
           <div>
             <h2>Sua marca</h2>
-            <p className="pt-muted" style={{ marginTop: 4 }}>Deixe o Pitou com a cara do seu negócio, como um perfil: logo, cores, fundo e fonte. Vale para o painel, a tela em que o cliente acompanha o pedido, o app do entregador e o cardápio.</p>
+            <p className="pt-muted pt-intro" tabIndex={0} style={{ marginTop: 4 }}>Deixe o Pitou com a cara do seu negócio, como um perfil: logo, cores, fundo e fonte. Vale para o painel, a tela em que o cliente acompanha o pedido, o app do entregador e o cardápio.</p>
           </div>
           {custom && <button type="button" className="pt-btn pt-btn-light pt-btn-sm" onClick={resetAll}><RotateCcw size={15} /> Voltar ao padrão Pitou</button>}
         </div>

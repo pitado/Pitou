@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Bike, Check, ChevronDown, Copy, HandCoins, Map as MapIcon, MessageCircle, Phone, Plus } from "lucide-react";
+import { Bike, Check, ChevronDown, Copy, HandCoins, Map as MapIcon, MessageCircle, Phone, Plus, Smartphone } from "lucide-react";
 import FleetMap, { type FleetCourier } from "../components/FleetMap";
 import { ago, api, ApiError, brl, dateTime, phone, statusLabel, toPoint, vehicleLabel, whatsappUrl } from "../components/client";
 import type { Courier, Overview } from "./types";
@@ -165,6 +165,7 @@ function CourierCard({ courier: c, state, stats: s, current, loadedAt, now, esta
   const [editing, setEditing] = useState(false);
   const [confirmSettle, setConfirmSettle] = useState(false);
   const [paid, setPaid] = useState("");
+  const [appCode, setAppCode] = useState("");
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
   const info = stateInfo[state];
@@ -172,8 +173,9 @@ function CourierCard({ courier: c, state, stats: s, current, loadedAt, now, esta
   async function act(body: Record<string, unknown>) {
     setBusy(true); setError(""); setPaid("");
     try {
-      const r = await api<{ courier_url?: string; payout?: { amount: number; deliveries: number } }>(`/api/painel/couriers/${c.id}`, { method: "PATCH", body });
+      const r = await api<{ courier_url?: string; code?: string; payout?: { amount: number; deliveries: number } }>(`/api/painel/couriers/${c.id}`, { method: "PATCH", body });
       if (r.courier_url) onLink(r.courier_url);
+      if (r.code) setAppCode(r.code);
       if (r.payout) setPaid(`Acerto registrado: ${brl(r.payout.amount)} por ${r.payout.deliveries} entrega${r.payout.deliveries > 1 ? "s" : ""}.`);
       setEditing(false); setConfirmSettle(false);
       await refresh();
@@ -234,10 +236,19 @@ function CourierCard({ courier: c, state, stats: s, current, loadedAt, now, esta
           </span>)}
       </div>
       {paid && <p className="pt-success">{paid}</p>}
+      {appCode && <div className="pt-notice pt-app-code">
+        <div className="pt-grow">
+          <span className="pt-small">Código de acesso de {c.name.split(" ")[0]} no app Pitou (vale 24 h, uma vez):</span>
+          <b className="pt-app-code-num">{appCode.slice(0, 3)} {appCode.slice(3)}</b>
+          <span className="pt-small pt-muted">No app, ele toca em <b>Sou entregador</b> e entra com o telefone {c.phone ? phone(c.phone) : ""} e este código.</span>
+        </div>
+        {c.phone && <a className="pt-btn pt-btn-sm" href={whatsappUrl(c.phone, `Oi, ${c.name.split(" ")[0]}! Para entrar no app Pitou: toque em "Sou entregador" e use seu telefone e o código ${appCode} (vale 24 horas).`)} target="_blank" rel="noreferrer"><MessageCircle size={15} aria-hidden="true" /> Enviar no WhatsApp</a>}
+      </div>}
 
       <div className="pt-row" style={{ gap: 6 }}>
         {c.active && <button className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => act({ action: "new_link" })}>{c.has_link ? "Gerar novo link" : "Gerar link"}</button>}
         {c.active && c.has_link && <button className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => act({ action: "revoke_link" })}>Bloquear link</button>}
+        {c.active && <button className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => act({ action: "app_code" })}><Smartphone size={15} aria-hidden="true" /> Código para o app</button>}
         <button className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => setEditing(true)}>Editar</button>
         {c.active ? <button className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={() => act({ action: "deactivate" })}>Desativar</button>
           : <button className="pt-btn pt-btn-sm" disabled={busy} onClick={() => act({ action: "activate" })}>Reativar</button>}
