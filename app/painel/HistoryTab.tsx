@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { ChevronDown, Download } from "lucide-react";
+import { ChevronDown, Download, SlidersHorizontal } from "lucide-react";
+import { useInApp } from "../components/nativeApp";
 import { api, actorLabel, brl, dateTime, paymentLabel, phone, statusLabel, time } from "../components/client";
 import type { Courier } from "./types";
 
@@ -62,6 +63,9 @@ export default function HistoryTab({ couriers }: { couriers: Courier[] }) {
   useEffect(() => { const t = setTimeout(() => load(0), 250); return () => clearTimeout(t); }, [load]);
   const set = (k: keyof typeof filters) => (e: { target: { value: string } }) => setFilters(f => ({ ...f, [k]: e.target.value }));
   const activePreset = presets.find(p => { const [a, b] = p.range(); return a === filters.from && b === filters.to; })?.id;
+  const app = useInApp();
+  const [showFilters, setShowFilters] = useState(false);
+  const extraFilters = [filters.status, filters.courier, filters.payment].filter(Boolean).length + (activePreset ? 0 : 1);
   const ticket = totals && totals.with_value ? totals.revenue / totals.with_value : 0;
 
   return <>
@@ -73,7 +77,13 @@ export default function HistoryTab({ couriers }: { couriers: Courier[] }) {
       <div className="pt-chips" role="group" aria-label="Período">
         {presets.map(p => <button key={p.id} className="pt-chip" aria-pressed={activePreset === p.id} onClick={() => { const [from, to] = p.range(); setFilters(f => ({ ...f, from, to })); }}>{p.label}</button>)}
       </div>
-      <div className="pt-form-grid">
+      {app && <div className="pt-history-appbar">
+        <input className="pt-input" type="search" aria-label="Buscar" placeholder="Buscar cliente, telefone ou nº" value={filters.q} onChange={set("q")} />
+        <button className="pt-btn pt-btn-light pt-btn-sm" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>
+          <SlidersHorizontal size={16} aria-hidden="true" /> Filtros{extraFilters ? ` (${extraFilters})` : ""}
+        </button>
+      </div>}
+      {(!app || showFilters) && <div className="pt-form-grid">
         <label className="pt-field"><span>De</span><input type="date" value={filters.from} onChange={set("from")} /></label>
         <label className="pt-field"><span>Até</span><input type="date" value={filters.to} onChange={set("to")} /></label>
         <label className="pt-field"><span>Situação</span>
@@ -82,8 +92,8 @@ export default function HistoryTab({ couriers }: { couriers: Courier[] }) {
           <select value={filters.courier} onChange={set("courier")}><option value="">Todos</option><option value="none">Sem entregador</option>{couriers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label className="pt-field"><span>Pagamento</span>
           <select value={filters.payment} onChange={set("payment")}><option value="">Todos</option>{Object.entries(paymentLabel).map(([id, l]) => <option key={id} value={id}>{l}</option>)}<option value="none">Não informado</option></select></label>
-        <label className="pt-field"><span>Buscar</span><input type="search" placeholder="Cliente, telefone, endereço ou nº" value={filters.q} onChange={set("q")} /></label>
-      </div>
+        {!app && <label className="pt-field"><span>Buscar</span><input type="search" placeholder="Cliente, telefone, endereço ou nº" value={filters.q} onChange={set("q")} /></label>}
+      </div>}
     </div>
     {totals && <div className="pt-stats">
       <div className="pt-stat"><b>{totals.delivered}</b><span>Entregues{totals.cancelled ? ` · ${totals.cancelled} cancelada${totals.cancelled > 1 ? "s" : ""}` : ""}</span></div>

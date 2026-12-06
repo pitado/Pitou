@@ -191,6 +191,10 @@ for tab in "Histórico:04-historico" "Entregadores:05-entregadores" "Cardápio:0
       else bad "Aba $name" "botão Mais não encontrado"; fi ;;
   esac
   if [ "$name" = "Histórico" ]; then
+    if tap_text "Filtros" content; then shot 04b-historico-filtros 2
+      has_text "Pagamento" 3 && ok "Histórico: filtros abrem no botão Filtros" || bad "Histórico: filtros abrem no botão Filtros"
+      tap_text "Filtros" content >/dev/null
+    else bad "Histórico: filtros abrem no botão Filtros" "botão não encontrado"; fi
     adb shell rm -f /sdcard/Download/pitou-entregas*.csv
     if tap_text "Baixar planilha"; then
       sleep 6
