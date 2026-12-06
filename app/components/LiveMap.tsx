@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { GeoJSONSource, Map as LibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map-markers.css";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { loadMapEngine } from "./maplibre";
+import { LocateFixed } from "lucide-react";
+import { loadMapEngine, webglAvailable } from "./maplibre";
 import { collapseAttribution, headingDeg, motoSvg, moveMoto, storeSvg } from "./mapMarkers";
+import { cumulative, project, remainingEta, slice, travelPath, type LngLat } from "../../lib/route-geometry";
 
 type Point = { lat: number; lng: number };
 type Props = {
@@ -33,8 +35,17 @@ type Props = {
   className?: string;
   /** Avisa quando a previsão de chegada muda (null quando não há rota por ruas). */
   onRoute?: (route: { minutes: number; distanceKm: number } | null) => void;
+  /** Quando o GPS do entregador mandou a última posição: depois de 45 s a moto fica cinza e o mapa avisa. */
+  updatedAt?: string | null;
 };
-type Route = { minutes: number; distanceKm: number; points: [number, number][] };
+type Route = { minutes: number; distanceKm: number; points: LngLat[]; cum: number[]; total: number };
+
+// Recalcula a rota quando o entregador sai dela (mais de 60 m) e, no máximo, a cada 2 min para
+// atualizar o trânsito. Antes, uma consulta a cada ~110 m andados.
+const OFF_ROUTE_M = 60, REROUTE_MIN_MS = 20000, ROUTE_REFRESH_MS = 120000, STALE_MS = 45000;
+type GeoData = Parameters<GeoJSONSource["setData"]>[0];
+const emptyData = { type: "FeatureCollection", features: [] } as GeoData;
+const lineData = (coordinates: LngLat[]) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } }) as GeoData;
 
 const cooperativeText = {
   "CooperativeGesturesHandler.WindowsHelpText": "Use Ctrl + rolagem para aproximar o mapa",
@@ -126,6 +137,11 @@ export function paintPitou(map: LibreMap) {
   }
 }
 
+/** Trecho já percorrido: traço cinza discreto, por baixo da rota que falta. */
+function addDoneLayer(map: LibreMap, sourceId: string) {
+  map.addLayer({ id: sourceId, type: "line", source: sourceId, paint: { "line-color": "#5B6478", "line-width": 4, "line-opacity": .55, "line-dasharray": [1.5, 1.5] }, layout: { "line-cap": "round", "line-join": "round" } });
+}
+
 /** Camadas da rota no estilo Pitou: brilho limão, contorno escuro, linha limão e pontos. */
 export function addRouteLayers(map: LibreMap, sourceId: string, lime: string) {
   const round = { "line-cap": "round", "line-join": "round" } as const;
@@ -135,7 +151,7 @@ export function addRouteLayers(map: LibreMap, sourceId: string, lime: string) {
   map.addLayer({ id: sourceId + "-dots", type: "line", source: sourceId, paint: { "line-color": "#0B1208", "line-width": 2.5, "line-opacity": .4, "line-dasharray": [0, 4] }, layout: round });
 }
 
-export default function LiveMap({ courier, destination, store, routeToken, emptyText, height, logo, demoStep, fallbackLine, cooperative, fitPadding, chips, className, onRoute }: Props) {
+export default function LiveMap({ courier, destination, store, routeToken, emptyText, height, logo, demoStep, fallbackLine, cooperative, fitPadding, chips, className, onRoute, updatedAt }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const padding = useRef(fitPadding);
   padding.current = fitPadding;
@@ -146,37 +162,64 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
   const fitted = useRef("");
   const [ready, setReady] = useState(false);
   const [styleReady, setStyleReady] = useState(false);
+  const [noWebgl, setNoWebgl] = useState(false);
   const [route, setRoute] = useState<Route | null>(null);
+  const routeRef = useRef<Route | null>(null);
+  routeRef.current = route;
+  // Previsão ao vivo: a previsão do servidor encolhe conforme a moto anda pela rota.
+  const [live, setLive] = useState<{ minutes: number; km: number } | null>(null);
+  const liveAt = useRef(0);
+  // Câmera: acompanha a entrega até a pessoa mexer no mapa; aí aparece o botão Centralizar.
+  const [following, setFollowing] = useState(true);
+  const followingRef = useRef(true);
+  followingRef.current = following;
+  const [now, setNow] = useState(() => Date.now());
   const hasPoint = Boolean(courier || destination || store);
   const firstPoint = useRef<Point | null>(null);
   firstPoint.current = courier || destination || store || null;
+  const destRef = useRef(destination);
+  destRef.current = destination;
+  const courierRef = useRef(courier);
+  courierRef.current = courier;
+  const fallbackRef = useRef(fallbackLine);
+  fallbackRef.current = fallbackLine;
 
   useEffect(() => {
     if (!hasPoint || map.current || !box.current) return;
+    if (!webglAvailable()) { setNoWebgl(true); return; }
     let cancelled = false;
     (async () => {
       const { lib, style } = await loadMapEngine();
       if (cancelled || !box.current || !firstPoint.current) return;
       const center = firstPoint.current;
-      const instance = new lib.Map({
-        container: box.current,
-        style,
-        center: [center.lng, center.lat],
-        zoom: 14,
-        pitch: 35,
-        maxPitch: 60,
-        attributionControl: false,
-        ...(cooperative ? { cooperativeGestures: true, locale: cooperativeText } : {}),
-      });
+      let instance: LibreMap;
+      try {
+        instance = new lib.Map({
+          container: box.current,
+          style,
+          center: [center.lng, center.lat],
+          zoom: 14,
+          pitch: 35,
+          maxPitch: 60,
+          attributionControl: false,
+          ...(cooperative ? { cooperativeGestures: true, locale: cooperativeText } : {}),
+        });
+      } catch { setNoWebgl(true); return; }
       instance.addControl(new lib.AttributionControl({ compact: true }), "bottom-left");
       instance.addControl(new lib.NavigationControl({ showCompass: false }), "bottom-right");
       // Norte sempre para cima: a moto gira, o mapa não.
       instance.dragRotate.disable();
       instance.touchZoomRotate.disableRotation();
+      // Só gestos da pessoa (com originalEvent) desligam o acompanhamento automático.
+      const byUser = (e: { originalEvent?: unknown }) => { if (e.originalEvent) setFollowing(false); };
+      instance.on("dragstart", byUser);
+      instance.on("zoomstart", byUser);
       instance.on("load", () => {
         if (box.current) collapseAttribution(box.current);
         paintPitou(instance);
-        instance.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        instance.addSource("route-done", { type: "geojson", data: emptyData });
+        addDoneLayer(instance, "route-done");
+        instance.addSource("route", { type: "geojson", data: emptyData });
         addRouteLayers(instance, "route", (box.current && getComputedStyle(box.current).getPropertyValue("--lime").trim()) || "#C3EA5C");
         setStyleReady(true);
       });
@@ -187,6 +230,68 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
   }, [hasPoint]);
 
   useEffect(() => () => { map.current?.remove(); map.current = null; }, []);
+
+  // Relógio para o aviso de GPS parado.
+  useEffect(() => {
+    if (!updatedAt) return;
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, [updatedAt]);
+  const gpsAge = updatedAt ? Math.max(0, now - new Date(updatedAt).getTime()) : 0;
+  const stale = Boolean(courier && updatedAt && gpsAge > STALE_MS);
+  const staleRef = useRef(stale);
+  staleRef.current = stale;
+
+  // Desenha a rota a partir da posição da moto: o que falta em limão, o que já passou em cinza.
+  const drawProgress = useCallback((p: LngLat | null) => {
+    const instance = map.current, r = routeRef.current;
+    const todo = instance?.getSource("route") as GeoJSONSource | undefined;
+    const done = instance?.getSource("route-done") as GeoJSONSource | undefined;
+    if (!todo || !done) return;
+    const line = r?.points ?? fallbackRef.current;
+    if (!line || line.length < 2) { todo.setData(emptyData); done.setData(emptyData); return; }
+    const cum = r?.cum ?? cumulative(line);
+    const pr = p ? project(line, p, cum) : null;
+    if (!pr) { todo.setData(lineData(line)); done.setData(emptyData); return; }
+    const total = cum[cum.length - 1];
+    todo.setData(lineData([p!, ...slice(line, pr.along, total, cum).slice(1)]));
+    done.setData(pr.along > 5 ? lineData(slice(line, 0, pr.along, cum)) : emptyData);
+    if (r) {
+      const t = performance.now();
+      if (t - liveAt.current > 1000) { liveAt.current = t; setLive(remainingEta(r.minutes, r.total, total - pr.along + pr.off)); }
+    }
+  }, []);
+  // Enquadra a moto, o destino e a loja.
+  const frame = useCallback(async (animate: boolean) => {
+    const instance = map.current;
+    if (!instance) return;
+    const { lib } = await loadMapEngine();
+    const pts = [markers.current.courier, markers.current.destination, markers.current.store].filter(Boolean).map(m => m!.getLngLat());
+    if (!pts.length) return;
+    if (pts.length === 1) { instance.easeTo({ center: pts[0], zoom: 15.5, duration: animate ? 600 : 0 }); return; }
+    const bounds = new lib.LngLatBounds();
+    pts.forEach(p => bounds.extend(p));
+    instance.fitBounds(bounds, { padding: padding.current ?? { top: 80, bottom: 80, left: 60, right: 90 }, maxZoom: 16.5, duration: animate ? 800 : 0 });
+  }, []);
+
+  // Acompanhando: reenquadra quando alguém sai da área visível ou quando a moto chegou bem
+  // mais perto (o mapa aproxima junto, até mostrar a rua do cliente).
+  const lastFitGap = useRef<number | null>(null);
+  const follow = useCallback(() => {
+    const instance = map.current;
+    if (!instance || !followingRef.current) return;
+    // Usa para onde a moto está indo (não onde a animação está agora).
+    const c = courierRef.current, d = destRef.current;
+    const pts = [markers.current.destination, markers.current.store].filter(Boolean).map(m => m!.getLngLat());
+    if (c) pts.push({ lng: c.lng, lat: c.lat } as (typeof pts)[number]);
+    const b = instance.getBounds();
+    const w = b.getEast() - b.getWest(), h = b.getNorth() - b.getSouth();
+    const inside = pts.every(p => p.lng > b.getWest() + w * .14 && p.lng < b.getEast() - w * .14 && p.lat > b.getSouth() + h * .14 && p.lat < b.getNorth() - h * .14);
+    const gap = c && d ? Math.hypot(c.lng - d.lng, c.lat - d.lat) : null;
+    const closer = gap != null && lastFitGap.current != null && gap < lastFitGap.current * .55;
+    if (!inside || closer) { lastFitGap.current = gap; frame(true); }
+    else if (lastFitGap.current == null) lastFitGap.current = gap;
+  }, [frame]);
 
   // Marcadores e enquadramento.
   useEffect(() => {
@@ -200,9 +305,18 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
       for (const kind of ["store", "destination", "courier"] as const) {
         const p = entries[kind];
         const existing = markers.current[kind];
-        if (!p) { existing?.remove(); delete markers.current[kind]; continue; }
+        if (!p) { existing?.remove(); delete markers.current[kind]; if (kind === "courier") drawProgress(null); continue; }
         if (existing) {
-          if (kind === "courier") moveMoto(existing, existing.getElement(), p);
+          if (kind === "courier") {
+            const at = existing.getLngLat();
+            // Encaixa o GPS na rua da rota e faz a moto andar pela rua até a nova posição.
+            const trip = travelPath(routeRef.current?.points ?? fallbackRef.current ?? null, [at.lng, at.lat], [p.lng, p.lat]);
+            let last = 0;
+            moveMoto(existing, existing.getElement(), { lng: trip.end[0], lat: trip.end[1] }, {
+              path: trip.path,
+              onFrame: q => { const t = performance.now(); if (t - last > 120) { last = t; drawProgress(q); } },
+            });
+          }
           else existing.setLngLat([p.lng, p.lat]);
         }
         else {
@@ -210,60 +324,94 @@ export default function LiveMap({ courier, destination, store, routeToken, empty
           const el = markerElement(kind, label, logo);
           // Antes do primeiro movimento, a moto aponta para o destino.
           if (kind === "courier" && destination) el.style.setProperty("--heading", `${headingDeg(p, destination)}deg`);
+          if (kind === "courier") el.classList.toggle("stale", staleRef.current);
           markers.current[kind] = new lib.Marker({ element: el, anchor: kind === "courier" ? "center" : "bottom" }).setLngLat([p.lng, p.lat]).addTo(instance);
+          if (kind === "courier") drawProgress([p.lng, p.lat]);
         }
       }
-      const pts = [courier, destination, store].filter(Boolean) as Point[];
       const key = [courier ? "c" : "", destination ? "d" : "", store ? "s" : ""].join("");
-      if (pts.length && key !== fitted.current) {
+      if (key && key !== fitted.current) {
         fitted.current = key;
-        if (pts.length === 1) instance.easeTo({ center: [pts[0].lng, pts[0].lat], zoom: 15.5 });
-        else {
-          const bounds = new lib.LngLatBounds();
-          pts.forEach(p => bounds.extend([p.lng, p.lat]));
-          instance.fitBounds(bounds, { padding: padding.current ?? { top: 80, bottom: 80, left: 60, right: 90 }, maxZoom: 16, duration: 600 });
-        }
-      }
+        lastFitGap.current = null;
+        frame(true);
+      } else follow();
     })();
     return () => { cancelled = true; };
-  }, [ready, courier, destination, store]);
+  }, [ready, courier, destination, store, drawProgress, frame, follow]);
 
-  // Rota e previsão de chegada (no máximo uma consulta por minuto).
-  const routeKey = routeToken && courier && destination ? `${routeToken}:${courier.lat.toFixed(3)}:${courier.lng.toFixed(3)}`
-    : !routeToken && demoStep != null && courier && destination ? `demo:${demoStep}` : "";
+  // Moto cinza quando o GPS parou de mandar posição.
+  useEffect(() => { markers.current.courier?.getElement().classList.toggle("stale", stale); }, [stale, courier]);
+
+  // Rota e previsão de chegada: pede ao servidor na primeira vez, quando o entregador sai da rota,
+  // quando o destino muda e a cada 2 min (trânsito). Na demonstração, a cada passo do trajeto.
+  const lastFetch = useRef({ at: 0, dest: "", inFlight: false });
+  const canRoute = Boolean(courier && destination && (routeToken || demoStep != null));
   useEffect(() => {
-    if (!routeKey) { setRoute(null); return; }
+    if (!canRoute) { setRoute(null); setLive(null); return; }
+    const destKey = `${destination!.lat.toFixed(5)},${destination!.lng.toFixed(5)}:${routeToken || "demo"}`;
+    const f = lastFetch.current, t = Date.now(), r = routeRef.current;
+    // Sem rota ainda (serviço fora do ar ou sem chave): tenta de novo só a cada 30 s.
+    let need = f.dest !== destKey || (!routeToken && demoStep != null) || (!r && t - f.at > 30000);
+    if (!need && r && courier) {
+      const pr = project(r.points, [courier.lng, courier.lat], r.cum);
+      const off = !pr || pr.off > OFF_ROUTE_M;
+      need = (off && t - f.at > REROUTE_MIN_MS) || t - f.at > ROUTE_REFRESH_MS;
+    }
+    if (!need || f.inFlight) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
+      f.inFlight = true; f.at = Date.now(); f.dest = destKey;
       try {
         const body = routeToken ? { orderToken: routeToken } : { demoStep };
         const res = await fetch("/api/maps/route", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        if (!res.ok) { if (!cancelled) setRoute(null); return; }
+        if (!res.ok) { if (!cancelled && !routeRef.current) setRoute(null); return; }
         const data = await res.json();
-        if (!cancelled && Array.isArray(data.points)) setRoute({ minutes: data.minutes, distanceKm: data.distanceKm, points: data.points });
+        if (!cancelled && Array.isArray(data.points) && data.points.length >= 2) {
+          const points = data.points as LngLat[], cum = cumulative(points);
+          setRoute({ minutes: data.minutes, distanceKm: data.distanceKm, points, cum, total: cum[cum.length - 1] });
+          liveAt.current = 0;
+        }
       } catch { /* sem rota: o mapa continua com os marcadores */ }
-    }, 400);
+      finally { f.inFlight = false; }
+    }, 300);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [routeKey, routeToken, demoStep]);
+  }, [canRoute, courier, destination, routeToken, demoStep]);
 
-  useEffect(() => { routeCallback.current?.(route ? { minutes: route.minutes, distanceKm: route.distanceKm } : null); }, [route]);
-
-  // Rota por ruas quando o servidor devolve; senão, a rota de reserva (demonstração).
-  const line = route?.points ?? fallbackLine ?? null;
+  // Rota nova (ou de reserva) desenhada a partir de onde a moto está agora.
   useEffect(() => {
-    const source = map.current?.getSource("route") as GeoJSONSource | undefined;
-    if (!styleReady || !source) return;
-    source.setData(line ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } } : { type: "FeatureCollection", features: [] });
-  }, [line, styleReady]);
+    if (!styleReady) return;
+    const m = markers.current.courier, c = m?.getLngLat();
+    liveAt.current = 0;
+    // Rota chegou depois da moto: encaixa a moto na rua se o GPS estiver a poucos metros dela.
+    const line = route?.points ?? fallbackLine;
+    const pr = c && line && line.length >= 2 ? project(line, [c.lng, c.lat], route?.cum) : null;
+    if (m && pr && pr.off <= 35) { m.setLngLat(pr.point); drawProgress(pr.point); }
+    else drawProgress(c ? [c.lng, c.lat] : null);
+    // Previsão já descontando o trecho percorrido, sem esperar a moto se mexer.
+    const target = courierRef.current;
+    const at = route && target ? project(route.points, [target.lng, target.lat], route.cum) : null;
+    setLive(route && at ? remainingEta(route.minutes, route.total, route.total - at.along + at.off) : null);
+  }, [route, fallbackLine, styleReady, drawProgress]);
+
+  const eta = route ? (live ?? { minutes: route.minutes, km: route.distanceKm }) : null;
+  useEffect(() => { routeCallback.current?.(eta ? { minutes: eta.minutes, distanceKm: eta.km } : null); }, [eta?.minutes, eta?.km]);
+
+  const recenter = () => { setFollowing(true); lastFitGap.current = null; frame(true); };
+  const staleText = gpsAge < 90000 ? `${Math.round(gpsAge / 1000)} s` : `${Math.round(gpsAge / 60000)} min`;
 
   return <div className={"pt-map" + (className ? " " + className : "")} style={height ? { height } : undefined}>
     <div ref={box} className="pt-map-canvas" />
-    {hasPoint && <img className="pt-map-brand" src="/brand/pitou-logo-horizontal.svg" alt="" aria-hidden="true" />}
+    {hasPoint && !noWebgl && <img className="pt-map-brand" src="/brand/pitou-logo-horizontal.svg" alt="" aria-hidden="true" />}
     {!hasPoint && <div className="pt-map-empty">{emptyText || "Aguardando localização"}</div>}
-    {(route || chips) && <div className="pt-map-overlay">
+    {hasPoint && noWebgl && <div className="pt-map-empty">Este navegador não consegue mostrar o mapa. A previsão e o status da entrega continuam atualizando.</div>}
+    {(eta || chips || stale) && <div className="pt-map-overlay" aria-live="polite">
       {chips}
-      {route && <span className="pt-map-chip">Chega em ~{route.minutes} min</span>}
-      {route && <span className="pt-map-chip">{route.distanceKm.toLocaleString("pt-BR")} km</span>}
+      {eta && !stale && <span className="pt-map-chip">{eta.minutes < 1 ? "Chegando agora" : `Chega em ~${eta.minutes} min`}</span>}
+      {eta && !stale && eta.km >= .1 && <span className="pt-map-chip">{eta.km.toLocaleString("pt-BR")} km</span>}
+      {stale && <span className="pt-map-chip pt-map-chip-warn">Sem sinal do GPS há {staleText}</span>}
     </div>}
+    {hasPoint && !noWebgl && !following && <button type="button" className="pt-map-recenter" onClick={recenter}>
+      <LocateFixed size={16} aria-hidden="true" /> Centralizar
+    </button>}
   </div>;
 }
