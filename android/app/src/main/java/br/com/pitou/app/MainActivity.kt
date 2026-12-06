@@ -29,6 +29,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
@@ -42,6 +43,8 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
     private lateinit var root: FrameLayout
+    /** Tela de abertura (mesma do sistema) até a primeira página ficar pronta, para não aparecer o site carregando. */
+    private var splash: View? = null
     /** Endereço que não abriu por falta de internet; recarrega sozinho quando a conexão volta. */
     private var failedUrl: String? = null
     private var cameraUri: Uri? = null
@@ -68,6 +71,15 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         root.addView(progress, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (3 * resources.displayMetrics.density).toInt(), Gravity.TOP))
+        val dp = resources.displayMetrics.density
+        splash = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#080A10"))
+            isClickable = true
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_launcher_foreground) },
+                FrameLayout.LayoutParams((200 * dp).toInt(), (200 * dp).toInt(), Gravity.CENTER))
+        }
+        root.addView(splash, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.postDelayed({ hideSplash() }, 8000)
         setContentView(root)
         applySystemBarInsets(root)
 
@@ -80,11 +92,18 @@ class MainActivity : Activity() {
             setGeolocationEnabled(true)
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            // App não dá zoom de pinça como site.
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            textZoom = 100
             allowFileAccess = false
             allowContentAccess = false
             // O site reconhece o app por este sufixo (e pela ponte window.PitouAndroid).
             userAgentString = "$userAgentString PitouAndroid/${BuildConfig.VERSION_NAME}"
         }
+        webView.overScrollMode = View.OVER_SCROLL_NEVER
+        webView.isHapticFeedbackEnabled = true
         webView.addJavascriptInterface(PitouBridge(this), "PitouAndroid")
         webView.webViewClient = PitouWebClient()
         webView.webChromeClient = PitouChromeClient()
@@ -103,7 +122,7 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val link = intent.data
-        if (link != null && isPitou(link)) webView.loadUrl(link.toString())
+        if (link != null && isPitou(link)) webView.loadUrl(if (isSitePage(link)) appUrl(if (hasSession()) "/painel" else "/entrar") else link.toString())
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -139,10 +158,31 @@ class MainActivity : Activity() {
     /** Link aberto de fora (WhatsApp, SMS) ou, ao tocar no ícone, a última área usada no app. */
     private fun startUrl(intent: Intent?): String {
         val link = intent?.data
-        if (link != null && isPitou(link)) return link.toString()
+        if (link != null && isPitou(link) && !isSitePage(link)) return link.toString()
         val last = prefs().getString(PREF_LAST_URL, null)
         if (last != null && isPitou(Uri.parse(last))) return last
-        return site.buildUpon().path("/painel").build().toString()
+        // Já entrou antes (login salvo): vai direto ao painel. Primeiro acesso: tela de entrar.
+        return appUrl(if (hasSession()) "/painel" else "/entrar")
+    }
+
+    private fun appUrl(path: String) = site.buildUpon().path(path).clearQuery().fragment(null).build().toString()
+
+    private fun hasSession(): Boolean =
+        CookieManager.getInstance().getCookie(site.toString())?.contains("pitou_session=") == true
+
+    /** Páginas do site de divulgação (início, demonstração, guias) não existem no app. */
+    private fun isSitePage(uri: Uri): Boolean {
+        val path = (uri.path ?: "/").trimEnd('/')
+        return path.isEmpty() || path == "/demo" || path == "/guias" || path.startsWith("/guias/")
+    }
+
+    private fun hideSplash() {
+        val v = splash ?: return
+        splash = null
+        v.isClickable = false
+        v.animate().alpha(0f).setDuration(220).start()
+        // Remove de qualquer jeito (com animações desligadas o fim da animação pode não ser avisado).
+        root.postDelayed({ v.visibility = View.GONE; root.removeView(v) }, 260)
     }
 
     private fun rememberArea(url: String) {
@@ -151,6 +191,9 @@ class MainActivity : Activity() {
         val path = uri.path ?: return
         if (path.startsWith("/entregador/") || path == "/painel" || path.startsWith("/painel/")) {
             prefs().edit().putString(PREF_LAST_URL, url).apply()
+        } else if (path == "/entrar") {
+            // Saiu da conta: na próxima abertura, começa pela tela de entrar.
+            prefs().edit().remove(PREF_LAST_URL).apply()
         }
     }
 
@@ -245,8 +288,12 @@ class MainActivity : Activity() {
     @Deprecated("Usado só antes do Android 13")
     override fun onBackPressed() = goBackOrLeave()
 
+    /** Como num app: voltar primeiro fecha a janela aberta na tela (novo pedido, "Mais"), depois volta a página. */
     private fun goBackOrLeave() {
-        if (webView.canGoBack()) webView.goBack() else moveTaskToBack(true)
+        webView.evaluateJavascript(CLOSE_OPEN_WINDOW_JS) { handled ->
+            if (handled == "true") return@evaluateJavascript
+            if (webView.canGoBack()) webView.goBack() else moveTaskToBack(true)
+        }
     }
 
     // ---------- Bordas da tela (Android 15+ desenha atrás das barras) ----------
@@ -276,6 +323,10 @@ class MainActivity : Activity() {
     private inner class PitouWebClient : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val uri = request.url
+            if (isPitou(uri) && request.isForMainFrame && isSitePage(uri)) {
+                view.loadUrl(appUrl(if (hasSession()) "/painel" else "/entrar"))
+                return true
+            }
             if (isPitou(uri)) return false
             // WhatsApp, telefone, Waze, Google Maps, Mercado Pago e qualquer outro site abrem fora do app.
             openOutside(uri)
@@ -288,6 +339,18 @@ class MainActivity : Activity() {
             for (delay in longArrayOf(0, 1500, 4000)) view.postDelayed({ matchSystemBars() }, delay)
             rememberArea(url)
             CookieManager.getInstance().flush()
+            // Espera o React montar a versão do app antes de tirar a tela de abertura.
+            if (url.startsWith("http")) view.postDelayed({ hideSplash() }, 450)
+            else hideSplash()
+        }
+
+        /** Se o motor do WebView cair, abre a tela de novo em vez de fechar o app. */
+        override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+            android.util.Log.e("Pitou", "WebView caiu (crash=${detail.didCrash()}), recriando a tela")
+            root.removeView(view)
+            view.destroy()
+            recreate()
+            return true
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -399,6 +462,17 @@ class MainActivity : Activity() {
 
     companion object {
         private const val PREF_LAST_URL = "last_url"
+        private const val CLOSE_OPEN_WINDOW_JS = """(function(){
+            var d = document.querySelectorAll('dialog[open]');
+            if (d.length) { d[d.length - 1].close(); return true; }
+            var sheet = document.querySelector('.pt-sheet-wrap');
+            if (sheet) { sheet.click(); return true; }
+            if (document.querySelector('[role=dialog]')) {
+              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+              return true;
+            }
+            return false;
+        })()"""
         private const val REQ_LOCATION_FOR_TRACKING = 10
         private const val REQ_LOCATION_FOR_PAGE = 11
         private const val REQ_NOTIFICATIONS = 12

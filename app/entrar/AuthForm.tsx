@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Gift, Plus, ShieldCheck } from "lucide-react";
+import { Bike, Check, Gift, Plus, ShieldCheck } from "lucide-react";
+import { useInApp } from "../components/nativeApp";
 import { trackAccountEvent } from "../components/PitouAnalytics";
 import Art from "../components/Art";
 import PitouLogo from "../components/PitouLogo";
@@ -15,6 +16,7 @@ export default function AuthForm({ initialMode }: { initialMode: Mode }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [inviteRequired, setInviteRequired] = useState(false);
+  const inApp = useInApp();
 
   useEffect(() => {
     api<{ user?: unknown }>("/api/auth/me").then(() => location.replace("/painel")).catch(() => {});
@@ -35,6 +37,35 @@ export default function AuthForm({ initialMode }: { initialMode: Mode }) {
       setBusy(false);
     }
   }
+
+
+  // Dentro do app Android: só a tela de entrar, com cara de app (sem página inicial nem propaganda).
+  if (inApp) return <main className="pt pt-applogin">
+    <div className="pt-applogin-head">
+      <span className="pt-applogin-logo"><PitouLogo size={44} symbolOnly /></span>
+      <h1>{mode === "login" ? "Bem-vindo ao Pitou" : "Criar sua conta"}</h1>
+      <p>{mode === "login" ? "Entre com o e-mail e a senha do seu estabelecimento." : `Teste grátis. Depois, R$ ${pricing.base}/mês.`}</p>
+    </div>
+    <form className="pt-applogin-form" onSubmit={submit} key={mode}>
+      {mode === "signup" && <>
+        <label className="pt-field"><span>Seu nome</span><input name="name" required minLength={2} maxLength={80} autoComplete="name" /></label>
+        <label className="pt-field"><span>Nome do estabelecimento</span><input name="restaurant" required minLength={2} maxLength={90} autoComplete="organization" /></label>
+        <label className="pt-field"><span>Telefone / WhatsApp</span><input name="phone" inputMode="tel" autoComplete="tel" placeholder="(44) 99999-0000" /></label>
+      </>}
+      <label className="pt-field"><span>E-mail</span><input name="email" type="email" required autoComplete="email" inputMode="email" maxLength={160} placeholder="voce@exemplo.com" /></label>
+      <label className="pt-field"><span>Senha</span><input name="password" type="password" required minLength={mode === "signup" ? 8 : 1} autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder={mode === "signup" ? "Pelo menos 8 caracteres" : "Sua senha"} /></label>
+      {mode === "signup" && inviteRequired && <label className="pt-field"><span>Código de convite</span><input name="invite" required autoComplete="off" /></label>}
+      {mode === "login" && <a className="pt-applogin-forgot" href="/recuperar-senha">Esqueci minha senha</a>}
+      {error && <p className="pt-error" role="alert">{error}</p>}
+      <button className="pt-btn pt-btn-block pt-applogin-submit" disabled={busy}>{busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta"}</button>
+    </form>
+    <div className="pt-applogin-foot">
+      {mode === "login"
+        ? <button type="button" onClick={() => { setMode("signup"); setError(""); }}>Ainda não usa o Pitou? <b>Criar conta</b></button>
+        : <button type="button" onClick={() => { setMode("login"); setError(""); }}>Já tem conta? <b>Entrar</b></button>}
+      <p><Bike size={16} aria-hidden="true" /> É entregador? Abra o link que o estabelecimento te mandou.</p>
+    </div>
+  </main>;
 
   return <main className="pt pt-auth">
     <div className="pt-auth-side">
