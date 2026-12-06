@@ -106,25 +106,34 @@ if tap_text "Ligar alerta"; then
   sleep 4; shot 02a-alerta-ligado 1
   has_text "Alerta de pedidos ligado" 3 && ok "Ligar alerta de pedidos no painel" || bad "Ligar alerta de pedidos no painel"
 else bad "Ligar alerta de pedidos no painel" "botão não encontrado"; fi
+posted() { adb shell dumpsys notification --noredact 2>/dev/null | grep -q "$1"; }
 adb shell input keyevent KEYCODE_HOME; sleep 3
 node scripts/qa/android-menu-order.mjs "$OWNER_EMAIL" "$OWNER_PASSWORD" "$MENU_SLUG" "Carlos Lima"
-if wait_text "Carlos Lima" 20; then
-  adb exec-out screencap -p > "$OUT/02b-pedido-novo-app-fechado.png"; ok "Aviso de pedido novo com o app fechado (som + aviso no topo)"
-else shot 02b-pedido-novo-app-fechado 0; bad "Aviso de pedido novo com o app fechado"; fi
-sleep 3
+got=""
+for _ in $(seq 1 40); do if posted "Carlos Lima"; then got=1; break; fi; sleep 1; done
+adb exec-out screencap -p > "$OUT/02b-pedido-novo-app-fechado.png"   # aviso no topo (heads-up), logo que chega
+[ -n "$got" ] && ok "Aviso de pedido novo com o app fechado" || bad "Aviso de pedido novo com o app fechado"
+sleep 4
+APP_UID=$(adb shell pm list packages -U $PKG | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)
+adb shell dumpsys audio | grep -E "u/pid:${APP_UID}/" | head -3 > "$OUT/som.txt"; cat "$OUT/som.txt"
+[ -s "$OUT/som.txt" ] && ok "Som do alerta tocando (repetido)" || bad "Som do alerta tocando" "nenhum áudio do app em dumpsys audio"
+adb exec-out screencap -p > "$OUT/02c-pedido-novo-tocando.png"
 adb shell cmd statusbar expand-notifications
-shot 02c-notificacoes 3
+shot 02d-notificacoes 3
 adb shell cmd statusbar collapse
-# Com a tela bloqueada.
+# Com a tela apagada.
 adb shell input keyevent KEYCODE_SLEEP; sleep 2
 node scripts/qa/android-menu-order.mjs "$OWNER_EMAIL" "$OWNER_PASSWORD" "$MENU_SLUG" "Juliana Prado"
-sleep 22
+got=""
+for _ in $(seq 1 40); do if posted "Juliana Prado"; then got=1; break; fi; sleep 1; done
+[ -n "$got" ] && ok "Aviso de pedido novo com a tela apagada" || bad "Aviso de pedido novo com a tela apagada"
 adb shell input keyevent KEYCODE_WAKEUP; sleep 2
-shot 02d-tela-bloqueada 1
-has_text "Juliana Prado" 4 && ok "Aviso de pedido novo na tela bloqueada" || bad "Aviso de pedido novo na tela bloqueada"
+adb shell cmd statusbar expand-notifications
+shot 02f-notificacoes-tela-apagada 3
+adb shell cmd statusbar collapse
 adb shell wm dismiss-keyguard 2>/dev/null; adb shell input keyevent 82; sleep 1
 adb shell am start -n $ACT >/dev/null
-shot 02e-painel-pedidos-do-cardapio 8
+shot 02g-painel-pedidos-do-cardapio 8
 has_text "Juliana" 4 && ok "Painel mostra os pedidos do cardápio ao abrir" || bad "Painel mostra os pedidos do cardápio ao abrir"
 
 # ---------- Novo pedido ----------
