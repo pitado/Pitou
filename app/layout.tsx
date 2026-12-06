@@ -34,6 +34,7 @@ export const metadata: Metadata = {
   title: { default: siteTitle, template: "%s · Pitou" },
   description: siteDescription,
   applicationName: siteName,
+  icons: { icon: { url: "/favicon.png", type: "image/png", sizes: "96x96" } },
   openGraph: {
     type: "website",
     siteName,
