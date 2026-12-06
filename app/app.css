@@ -777,7 +777,7 @@ html.pt-in-app input, html.pt-in-app textarea, html.pt-in-app [contenteditable] 
 
 /* Painel no app: barra de cima, barra de abas embaixo e folha "Mais" */
 .pt-appshell { min-height: 100dvh; }
-.pt-appbar { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-bottom: 1px solid var(--line); }
+.pt-appbar { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .pt-appbar-text { display: grid; min-width: 0; }
 .pt-appbar-text small { color: var(--subtle); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pt-appbar-text b { font-size: 21px; line-height: 1.15; letter-spacing: -.01em; }

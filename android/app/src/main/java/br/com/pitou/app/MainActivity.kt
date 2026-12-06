@@ -288,8 +288,12 @@ class MainActivity : Activity() {
     @Deprecated("Usado só antes do Android 13")
     override fun onBackPressed() = goBackOrLeave()
 
+    /** Como num app: voltar primeiro fecha a janela aberta na tela (novo pedido, "Mais"), depois volta a página. */
     private fun goBackOrLeave() {
-        if (webView.canGoBack()) webView.goBack() else moveTaskToBack(true)
+        webView.evaluateJavascript(CLOSE_OPEN_WINDOW_JS) { handled ->
+            if (handled == "true") return@evaluateJavascript
+            if (webView.canGoBack()) webView.goBack() else moveTaskToBack(true)
+        }
     }
 
     // ---------- Bordas da tela (Android 15+ desenha atrás das barras) ----------
@@ -458,6 +462,17 @@ class MainActivity : Activity() {
 
     companion object {
         private const val PREF_LAST_URL = "last_url"
+        private const val CLOSE_OPEN_WINDOW_JS = """(function(){
+            var d = document.querySelectorAll('dialog[open]');
+            if (d.length) { d[d.length - 1].close(); return true; }
+            var sheet = document.querySelector('.pt-sheet-wrap');
+            if (sheet) { sheet.click(); return true; }
+            if (document.querySelector('[role=dialog]')) {
+              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+              return true;
+            }
+            return false;
+        })()"""
         private const val REQ_LOCATION_FOR_TRACKING = 10
         private const val REQ_LOCATION_FOR_PAGE = 11
         private const val REQ_NOTIFICATIONS = 12
