@@ -21,6 +21,10 @@ bad() {
   adb logcat -d -s AndroidRuntime:E Pitou:E chromium:E ActivityTaskManager:I 2>/dev/null | grep -iE "pitou|fatal|exception|crash|START u0" | tail -15 | sed 's/^/   logcat: /'
   adb shell dumpsys activity activities 2>/dev/null | grep -E "topResumedActivity|mResumedActivity|mFocusedApp" | head -3 | sed 's/^/   atividade: /'
   adb exec-out screencap -p > "$OUT/zz-falha-$FAILS.png"
+  if [ "$FAILS" -le 2 ]; then
+    adb logcat -d -b crash 2>/dev/null | tail -40 | sed 's/^/   crash: /'
+    adb logcat -d -s ActivityManager:I lowmemorykiller:I libc:F DEBUG:F 2>/dev/null | grep -iE "pitou|kill|died|signal|backtrace|#0[0-9]" | tail -25 | sed 's/^/   am: /'
+  fi
 }
 shot() { sleep "${2:-0}"; adb exec-out screencap -p > "$OUT/$1.png"; log "print $1"; }
 open_url() { adb shell am start -a android.intent.action.VIEW -d "$1" -n $ACT >/dev/null; }
