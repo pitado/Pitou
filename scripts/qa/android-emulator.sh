@@ -19,6 +19,8 @@ bad() {
   # Para investigar: o que o leitor de tela via naquele momento.
   dump; grep -o '<node [^>]*>' /tmp/ui.xml | sed -n 's/.*text="\([^"]*\)".*content-desc="\([^"]*\)".*bounds="\([^"]*\)".*/   [\1|\2] \3/p' | grep -v '^   \[|\]' | head -30
   adb logcat -d -s AndroidRuntime:E Pitou:E chromium:E ActivityTaskManager:I 2>/dev/null | grep -iE "pitou|fatal|exception|crash|START u0" | tail -15 | sed 's/^/   logcat: /'
+  adb shell dumpsys activity activities 2>/dev/null | grep -E "topResumedActivity|mResumedActivity|mFocusedApp" | head -3 | sed 's/^/   atividade: /'
+  adb exec-out screencap -p > "$OUT/zz-falha-$FAILS.png"
 }
 shot() { sleep "${2:-0}"; adb exec-out screencap -p > "$OUT/$1.png"; log "print $1"; }
 open_url() { adb shell am start -a android.intent.action.VIEW -d "$1" -n $ACT >/dev/null; }
