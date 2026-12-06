@@ -39,6 +39,8 @@ for n in root.iter('node'):
     if want in label.lower():
         b = list(map(int, re.findall(r'\d+', n.get('bounds'))))
         if b[2] > b[0] and b[3] > b[1]: hits.append(((b[0]+b[2])//2, (b[1]+b[3])//2))
+if which == 'content':   # ignora o que está atrás da barra de abas fixa embaixo
+    hits = [h for h in hits if 200 < h[1] < 2080]
 if hits:
     x, y = hits[-1] if which == 'last' else hits[0]; print(x, y)
 PY
@@ -137,7 +139,7 @@ shot 02g-painel-pedidos-do-cardapio 8
 has_text "Juliana" 4 && ok "Painel mostra os pedidos do cardápio ao abrir" || bad "Painel mostra os pedidos do cardápio ao abrir"
 
 # ---------- Novo pedido ----------
-if tap_text "Novo pedido"; then
+if tap_text "Novo pedido" content; then
   shot 03-novo-pedido 4
   has_text "Colar" 3 && ok "Formulário de novo pedido (com colar do WhatsApp)" || bad "Formulário de novo pedido"
   adb shell input keyevent KEYCODE_BACK; sleep 2
