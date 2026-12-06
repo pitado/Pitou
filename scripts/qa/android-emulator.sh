@@ -184,7 +184,12 @@ adb shell cmd statusbar collapse
 adb shell wm dismiss-keyguard 2>/dev/null; adb shell input keyevent 82; sleep 1
 adb shell am start -n $ACT >/dev/null
 shot 02g-painel-pedidos-do-cardapio 8
-has_text "Juliana" 4 && ok "Painel mostra os pedidos do cardápio ao abrir" || bad "Painel mostra os pedidos do cardápio ao abrir"
+if has_text "Juliana" 4; then ok "Painel mostra os pedidos do cardápio ao abrir"
+else
+  # O cartão aparece no print; confere se o leitor de tela só estava com a árvore antiga (rolar atualiza).
+  adb shell input swipe 540 1400 540 1200 200; sleep 1; adb shell input swipe 540 1200 540 1400 200; sleep 2
+  has_text "Juliana" 3 && { log "leitor de tela só viu o cartão depois de rolar"; ok "Painel mostra os pedidos do cardápio ao abrir (leitor de tela após rolar)"; } || bad "Painel mostra os pedidos do cardápio ao abrir"
+fi
 
 # ---------- Novo pedido ----------
 if tap_text "Novo pedido" content; then
