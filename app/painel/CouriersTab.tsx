@@ -167,6 +167,7 @@ function CourierCard({ courier: c, state, stats: s, current, loadedAt, now, esta
   refresh: () => Promise<void>; onLink: (url: string) => void;
 }) {
   const inApp = useInApp();
+  const [moreOpts, setMoreOpts] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
@@ -255,6 +256,18 @@ function CourierCard({ courier: c, state, stats: s, current, loadedAt, now, esta
         {c.phone && <a className="pt-btn pt-btn-sm" href={whatsappUrl(c.phone, `Oi, ${c.name.split(" ")[0]}! Para entrar no app Pitou: toque em "Sou entregador" e use seu telefone e o código ${appCode} (vale 24 horas).`)} target="_blank" rel="noreferrer"><MessageCircle size={15} aria-hidden="true" /> Enviar no WhatsApp</a>}
       </div>}
 
+      {inApp ? <div className="pt-row" style={{ gap: 6 }}>
+        {c.active ? <button className="pt-btn pt-btn-sm" disabled={busy} onClick={() => act({ action: "app_code" })}><Smartphone size={15} aria-hidden="true" /> Código para o app</button>
+          : <button className="pt-btn pt-btn-sm" disabled={busy} onClick={() => act({ action: "activate" })}>Reativar</button>}
+        <button className="pt-btn pt-btn-light pt-btn-sm" aria-expanded={moreOpts} onClick={() => setMoreOpts(v => !v)}>{moreOpts ? "Menos" : "Mais opções"}</button>
+        {moreOpts && <>
+          {c.active && <button className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => act({ action: "new_link" })}>{c.has_link ? "Gerar novo link" : "Gerar link"}</button>}
+          {c.active && c.has_link && <button className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => act({ action: "revoke_link" })}>Bloquear link</button>}
+          <button className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => setEditing(true)}>Editar</button>
+          <button className="pt-btn pt-btn-light pt-btn-sm" onClick={toggle} aria-expanded={open}>Entregas e acertos</button>
+          {c.active && <button className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={() => act({ action: "deactivate" })}>Desativar</button>}
+        </>}
+      </div> :
       <div className="pt-row" style={{ gap: 6 }}>
         {c.active && <button className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => act({ action: "new_link" })}>{c.has_link ? "Gerar novo link" : "Gerar link"}</button>}
         {c.active && c.has_link && <button className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => act({ action: "revoke_link" })}>Bloquear link</button>}
@@ -263,7 +276,7 @@ function CourierCard({ courier: c, state, stats: s, current, loadedAt, now, esta
         {c.active ? <button className="pt-btn pt-btn-danger pt-btn-sm" disabled={busy} onClick={() => act({ action: "deactivate" })}>Desativar</button>
           : <button className="pt-btn pt-btn-sm" disabled={busy} onClick={() => act({ action: "activate" })}>Reativar</button>}
         <button className="pt-btn pt-btn-light pt-btn-sm pt-push" onClick={toggle} aria-expanded={open}>Entregas e acertos <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : undefined }} /></button>
-      </div>
+      </div>}
       {open && <div className="pt-courier-detail">
         {!detail ? <p className="pt-small pt-muted">Carregando…</p> : <>
           <div>
