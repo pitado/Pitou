@@ -34,8 +34,19 @@ export async function PATCH(req: Request, { params }: Context) {
     const body = await readJson(req);
     const sql = db();
     const eid = establishment.id;
-    const found = await sql.query("SELECT id,active FROM couriers WHERE id=$1 AND establishment_id=$2 AND demo_session_id IS NULL", [id, eid]);
+    const found = await sql.query("SELECT id,active,phone FROM couriers WHERE id=$1 AND establishment_id=$2 AND demo_session_id IS NULL", [id, eid]);
     if (!found.length) return fail("Entregador não encontrado", 404);
+    if (body.action === "app_code") {
+      // Código de 6 dígitos para o entregador entrar no app Pitou com o telefone dele (vale 24 h, uma vez).
+      if (!found[0].active) return fail("Reative o entregador antes de gerar o código", 409);
+      const phone = digits(found[0].phone);
+      if (phone.length < 10) return fail("Cadastre o telefone do entregador (com DDD) antes de gerar o código", 409);
+      const n = new Uint32Array(1); crypto.getRandomValues(n);
+      const code = String(n[0] % 1000000).padStart(6, "0");
+      await sql.query("UPDATE couriers SET app_code_hash=$1,app_code_expires_at=now()+interval '24 hours' WHERE id=$2",
+        [await hashToken(id + ":" + code), id]);
+      return ok({ code, phone });
+    }
 
     if (body.action === "edit") {
       const name = text(body.name, 80), phone = digits(body.phone);

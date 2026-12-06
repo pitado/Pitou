@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Check, LocateFixed, Lock, MapPin, Navigation, Phone } from "lucide-react";
+import { Check, LocateFixed, Lock, LogOut, MapPin, Navigation, Phone } from "lucide-react";
 import Art from "../../components/Art";
 import PitouLogo from "../../components/PitouLogo";
 import BrandLogo from "../../components/BrandLogo";
@@ -10,7 +10,7 @@ import { brandStyle, type Theme } from "../../../lib/brand";
 import { amountToCharge, api, brl, paymentText, mapsLinks, phone, statusLabel, time, toPoint } from "../../components/client";
 import Radar, { bearingDeg, distanceText } from "../../components/Radar";
 import { distanceMeters } from "../../../lib/geo";
-import { nativeApp, nativeTracking } from "../../components/nativeApp";
+import { nativeApp, nativeTracking, useInApp } from "../../components/nativeApp";
 
 type Order = {
   id: string; number: number | null; customer_name: string; customer_phone: string | null; destination: string;
@@ -26,6 +26,7 @@ const SEND_EVERY_MS = 8000;
 
 export default function CourierApp({ token }: { token: string }) {
   const base = `/api/courier/${token}`;
+  const inApp = useInApp();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -141,15 +142,22 @@ export default function CourierApp({ token }: { token: string }) {
     finally { setBusy(null); }
   }
 
+  async function leave() {
+    await stopGps(false);
+    location.replace("/entrar?entregador");
+  }
+
   if (!data) return <main className="pt"><div className="pt-narrow">
     <PitouLogo size={36} />
     {error ? <p className="pt-error" role="alert">{error}</p> : <p className="pt-muted">Carregando suas entregas…</p>}
+    {error && inApp && <button className="pt-btn pt-btn-block" onClick={() => location.replace("/entrar?entregador")}>Entrar com código</button>}
   </div></main>;
 
   return <main className="pt" style={brandStyle(data.courier.brand_color, data.courier.theme) as CSSProperties}><BrandFont theme={data.courier.theme} /><div className="pt-narrow">
     <div className="pt-brand-head">
       <span className="pt-grow"><BrandLogo logo={data.courier.logo_url} name={data.courier.establishment_name} size={32} /></span>
       <span className={"pt-badge " + (gps.state === "on" ? "on_route" : "")}>{gps.state === "on" ? "Localização ao vivo" : "Localização desligada"}</span>
+      {inApp && <button className="pt-icon-ghost" onClick={leave} aria-label="Sair do app de entregador" title="Sair"><LogOut size={17} aria-hidden="true" /></button>}
     </div>
     <div className="pt-hero-card">
       <span className="pt-hero-kicker">Entregas de {data.courier.establishment_name}</span>

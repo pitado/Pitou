@@ -199,10 +199,24 @@ if [ -n "${MENU_SLUG:-}" ]; then
   has_text "Margherita" && ok "Cardápio digital do cliente" || bad "Cardápio digital do cliente"
 fi
 
-# ---------- Entregador ----------
-open_url "$B/entregador/$COURIER_TOKEN"
+# ---------- Entregador: entra pelo próprio app com telefone + código ----------
+# No painel, o botão "Código para o app" mostra o código (print); o teste usa um código gerado pela API.
+open_url "$B/painel"; sleep 8
+tap_text "Entregadores" nav >/dev/null; sleep 4
+if tap_text "Código para o app"; then shot 05b-codigo-para-o-app 4; has_text "Enviar no WhatsApp" 3 && ok "Painel gera código do entregador para o app" || bad "Painel gera código do entregador para o app"
+else bad "Painel gera código do entregador para o app" "botão não encontrado"; fi
+eval "$(node scripts/qa/android-courier-code.mjs "$OWNER_EMAIL" "$OWNER_PASSWORD")"
+open_url "$B/entrar?entregador"
+shot 11a-login-entregador 8
+has_text "Entrar como entregador" 4 && ok "Tela de entrada do entregador no app" || bad "Tela de entrada do entregador no app"
+tap_field 0 && adb shell input text "$APP_PHONE"
+tap_field 1 && adb shell input text "$APP_CODE"
+adb shell input keyevent 66
 shot 11-entregador 10
-has_text "Saí para entrega" && ok "Link do entregador abre no app" || bad "Link do entregador abre no app"
+has_text "Saí para entrega" 6 && ok "Entregador entra no app com telefone e código" || bad "Entregador entra no app com telefone e código"
+# Fecha e abre o app: continua logado como entregador.
+adb shell am force-stop $PKG; sleep 2; adb shell am start -n $ACT >/dev/null; sleep 10
+has_text "Saí para entrega" 6 && ok "Entregador continua logado ao reabrir o app" || bad "Entregador continua logado ao reabrir o app"
 tap_text "Saí para entrega"
 shot 12-em-rota 12
 has_text "Pode bloquear a tela" 5 && ok "GPS do app ligado (aviso de tela bloqueada)" || bad "GPS do app ligado"
@@ -235,7 +249,9 @@ shot 14-cliente-mapa 12
 has_text "código de entrega" && ok "Cliente vê a moto no mapa e o código" || bad "Cliente acompanhando"
 
 # ---------- Chegada e código de entrega ----------
-open_url "$B/entregador/$COURIER_TOKEN"; sleep 8
+# Volta do link do cliente para a tela do entregador (botão voltar do Android).
+adb shell input keyevent KEYCODE_BACK; sleep 6
+has_text "Cheguei no endereço" 4 || { adb shell am force-stop $PKG; sleep 2; adb shell am start -n $ACT >/dev/null; sleep 10; }
 tap_text "Cheguei no endereço"; sleep 6
 tap_text "Código de entrega de 4" || tap_field 0
 sleep 1; adb shell input text "$DELIVERY_CODE"

@@ -804,3 +804,40 @@ html.pt-in-app input, html.pt-in-app textarea, html.pt-in-app [contenteditable] 
 .pt-sheet .pt-sheet-out .pt-sheet-ic { background: var(--red-soft); }
 @keyframes pt-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes pt-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Funções com jeito de app (só dentro do app Android) ---------- */
+/* Números do dia: uma fileira que desliza para o lado, em vez de 6 cartões ocupando a tela. */
+.pt-appshell .pt-stats { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -14px; padding: 0 14px 2px; scrollbar-width: none; }
+.pt-appshell .pt-stats::-webkit-scrollbar { display: none; }
+.pt-appshell .pt-stat { flex: 0 0 auto; min-width: 128px; padding: 12px 14px; border-radius: 18px; scroll-snap-align: start; }
+.pt-appshell .pt-stat b { font-size: 22px; }
+.pt-appshell .pt-stat span { font-size: 12px; }
+/* Barra de ferramentas mais enxuta; os filtros deslizam para o lado. */
+.pt-appshell .pt-toolbar { padding: 10px; gap: 8px; border-radius: 20px; }
+.pt-appshell .pt-toolbar .pt-segment { width: 100%; }
+.pt-appshell .pt-toolbar .pt-search { flex: 1 1 100%; }
+.pt-appshell .pt-toolbar .pt-select-sm { flex: 1 1 auto; }
+.pt-appshell .pt-chips { flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; }
+.pt-appshell .pt-chips::-webkit-scrollbar { display: none; }
+.pt-appshell .pt-chip { flex: none; }
+/* Botão + flutuante para novo pedido, acima da barra de abas. */
+.pt-appshell .pt-fab { position: fixed; right: 18px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 55; min-height: 58px; padding: 0 22px; border-radius: 20px; font-size: 16px; box-shadow: 0 12px 30px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); margin: 0; }
+/* Janelas (novo pedido, detalhes do pedido) viram telas cheias, como num app. */
+html.pt-in-app .pt-dialog, html.pt-in-app .pt-dialog-wide { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; padding-top: env(safe-area-inset-top); }
+html.pt-in-app .pt-dialog form, html.pt-in-app .pt-dialog .pt-dialog-body { padding: 18px 16px calc(28px + env(safe-area-inset-bottom)); }
+html.pt-in-app .pt-dialog .pt-field input, html.pt-in-app .pt-dialog .pt-field select, html.pt-in-app .pt-dialog .pt-field textarea { min-height: 52px; font-size: 16px; }
+html.pt-in-app .pt-dialog .pt-btn { min-height: 52px; }
+html.pt-in-app .pt-form-grid { grid-template-columns: 1fr; }
+/* Mapa da operação ocupa a tela; a lista "Na rua agora" fica embaixo. */
+.pt-appshell .pt-opmap { grid-template-columns: 1fr; gap: 12px; }
+.pt-appshell .pt-opmap .pt-map { height: 58dvh !important; border-radius: 22px; }
+.pt-appshell .pt-main > p.pt-card.pt-small.pt-trial-note { padding: 10px 14px; font-size: 13px; border-radius: 14px; }
+.pt-app-code { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pt-app-code .pt-grow { display: grid; gap: 4px; }
+.pt-app-code-num { font-family: var(--p-display); font-size: 34px; letter-spacing: .08em; color: var(--lime); }
+.pt-applogin-who { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+.pt-applogin-who button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 0; border-radius: 14px; background: none; color: var(--subtle); font-weight: 700; font-size: 14px; }
+.pt-applogin-who button[aria-selected="true"] { background: var(--lime); color: var(--lime-ink); }
+.pt-applogin-form .pt-applogin-code { font-family: var(--p-display); font-size: 26px !important; letter-spacing: .3em; text-align: center; }
+.pt-applogin-hint { color: var(--subtle); font-size: 13px; text-align: center; }
+.pt-applogin-forgot { color: var(--lime) !important; }

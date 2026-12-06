@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Bike, Check, Gift, Plus, ShieldCheck } from "lucide-react";
+import { Bike, Check, Gift, Plus, ShieldCheck, Store } from "lucide-react";
 import { useInApp } from "../components/nativeApp";
 import { trackAccountEvent } from "../components/PitouAnalytics";
 import Art from "../components/Art";
@@ -17,9 +17,25 @@ export default function AuthForm({ initialMode }: { initialMode: Mode }) {
   const [busy, setBusy] = useState(false);
   const [inviteRequired, setInviteRequired] = useState(false);
   const inApp = useInApp();
+  const [who, setWho] = useState<"loja" | "entregador">("loja");
+  useEffect(() => { if (new URLSearchParams(location.search).has("entregador")) setWho("entregador"); }, []);
+
+  async function courierLogin(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const r = await api<{ token: string }>("/api/courier/login", { body: Object.fromEntries(new FormData(e.currentTarget)) });
+      location.replace("/entregador/" + r.token);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
-    api<{ user?: unknown }>("/api/auth/me").then(() => location.replace("/painel")).catch(() => {});
+    // Já logado como estabelecimento: vai para o painel (menos quando o entregador quer entrar no mesmo celular).
+    if (!new URLSearchParams(location.search).has("entregador")) api<{ user?: unknown }>("/api/auth/me").then(() => location.replace("/painel")).catch(() => {});
     api<{ inviteRequired: boolean }>("/api/auth/signup").then(r => setInviteRequired(r.inviteRequired)).catch(() => {});
   }, []);
 
@@ -43,10 +59,20 @@ export default function AuthForm({ initialMode }: { initialMode: Mode }) {
   if (inApp) return <main className="pt pt-applogin">
     <div className="pt-applogin-head">
       <span className="pt-applogin-logo"><PitouLogo size={44} symbolOnly /></span>
-      <h1>{mode === "login" ? "Bem-vindo ao Pitou" : "Criar sua conta"}</h1>
-      <p>{mode === "login" ? "Entre com o e-mail e a senha do seu estabelecimento." : `Teste grátis. Depois, R$ ${pricing.base}/mês.`}</p>
+      <h1>{who === "entregador" ? "Entrar como entregador" : mode === "login" ? "Bem-vindo ao Pitou" : "Criar sua conta"}</h1>
+      <p>{who === "entregador" ? "Use o telefone que o estabelecimento cadastrou e o código de 6 dígitos que ele te mandou." : mode === "login" ? "Entre com o e-mail e a senha do seu estabelecimento." : `Teste grátis. Depois, R$ ${pricing.base}/mês.`}</p>
     </div>
-    <form className="pt-applogin-form" onSubmit={submit} key={mode}>
+    {mode === "login" && <div className="pt-applogin-who" role="tablist" aria-label="Quem está entrando">
+      <button type="button" role="tab" aria-selected={who === "loja"} onClick={() => { setWho("loja"); setError(""); }}><Store size={18} aria-hidden="true" /> Sou estabelecimento</button>
+      <button type="button" role="tab" aria-selected={who === "entregador"} onClick={() => { setWho("entregador"); setError(""); }}><Bike size={18} aria-hidden="true" /> Sou entregador</button>
+    </div>}
+    {who === "entregador" ? <form className="pt-applogin-form" onSubmit={courierLogin} key="entregador">
+      <label className="pt-field"><span>Seu telefone (WhatsApp)</span><input name="phone" required inputMode="tel" autoComplete="tel" placeholder="(44) 99999-0000" /></label>
+      <label className="pt-field"><span>Código de acesso</span><input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} placeholder="000 000" className="pt-applogin-code" /></label>
+      {error && <p className="pt-error" role="alert">{error}</p>}
+      <button className="pt-btn pt-btn-block pt-applogin-submit" disabled={busy}>{busy ? "Aguarde…" : "Entrar"}</button>
+      <p className="pt-applogin-hint">Não tem código? Peça ao estabelecimento: em Entregadores, ele toca em <b>Código para o app</b>.</p>
+    </form> : <form className="pt-applogin-form" onSubmit={submit} key={mode}>
       {mode === "signup" && <>
         <label className="pt-field"><span>Seu nome</span><input name="name" required minLength={2} maxLength={80} autoComplete="name" /></label>
         <label className="pt-field"><span>Nome do estabelecimento</span><input name="restaurant" required minLength={2} maxLength={90} autoComplete="organization" /></label>
@@ -58,12 +84,11 @@ export default function AuthForm({ initialMode }: { initialMode: Mode }) {
       {mode === "login" && <a className="pt-applogin-forgot" href="/recuperar-senha">Esqueci minha senha</a>}
       {error && <p className="pt-error" role="alert">{error}</p>}
       <button className="pt-btn pt-btn-block pt-applogin-submit" disabled={busy}>{busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta"}</button>
-    </form>
+    </form>}
     <div className="pt-applogin-foot">
-      {mode === "login"
+      {who === "entregador" ? null : mode === "login"
         ? <button type="button" onClick={() => { setMode("signup"); setError(""); }}>Ainda não usa o Pitou? <b>Criar conta</b></button>
         : <button type="button" onClick={() => { setMode("login"); setError(""); }}>Já tem conta? <b>Entrar</b></button>}
-      <p><Bike size={16} aria-hidden="true" /> É entregador? Abra o link que o estabelecimento te mandou.</p>
     </div>
   </main>;
 
