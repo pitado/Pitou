@@ -36,6 +36,18 @@ start_app() {
     log "app não ficou na frente, abrindo de novo"
   done
 }
+# Toca no campo $1 e digita $2. Com $3=check, confere o que ficou no campo e redigita se o teclado
+# engoliu ou trocou letras (acontece na primeira digitação depois do boot).
+type_field() {
+  for _ in 1 2 3; do
+    tap_field "$1" || return 1; sleep 1.5
+    adb shell input keycombination KEYCODE_CTRL_LEFT KEYCODE_A 2>/dev/null; adb shell input keyevent KEYCODE_DEL
+    adb shell input text "$2"; sleep 1
+    [ "${3:-}" = check ] || return 0
+    dump; grep -qF "text=\"$2\"" /tmp/ui.xml && return 0
+    log "campo $1 ficou diferente do digitado, tentando de novo"
+  done
+}
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null; }
 # Está na tela algum texto que contém $1?
 has_text() {
@@ -122,8 +134,8 @@ adb shell input keyevent KEYCODE_HOME; sleep 4   # deixa o launcher assentar ant
 start_app
 shot 01-entrar 12
 has_text "Bem-vindo ao Pitou" && ok "Primeiro acesso abre direto na tela de entrar (sem página inicial)" || bad "Abrir o app (tela de login)"
-tap_field 0 && adb shell input text "$OWNER_EMAIL"
-tap_field 1 && adb shell input text "$OWNER_PASSWORD"
+type_field 0 "$OWNER_EMAIL" check
+type_field 1 "$OWNER_PASSWORD"
 adb shell input keyevent 66
 shot 02-painel-pedidos 12
 has_text "Novo pedido" 8 && ok "Login e painel de pedidos" || bad "Login e painel de pedidos"
@@ -226,8 +238,8 @@ eval "$(node scripts/qa/android-courier-code.mjs "$OWNER_EMAIL" "$OWNER_PASSWORD
 open_url "$B/entrar?entregador"
 shot 11a-login-entregador 8
 has_text "Entrar como entregador" 4 && ok "Tela de entrada do entregador no app" || bad "Tela de entrada do entregador no app"
-tap_field 0 && adb shell input text "$APP_PHONE"
-tap_field 1 && adb shell input text "$APP_CODE"
+type_field 0 "$APP_PHONE"
+type_field 1 "$APP_CODE"
 adb shell input keyevent 66
 shot 11-entregador 10
 has_text "Saí para entrega" 6 && ok "Entregador entra no app com telefone e código" || bad "Entregador entra no app com telefone e código"
