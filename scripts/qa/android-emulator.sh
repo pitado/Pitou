@@ -28,6 +28,14 @@ bad() {
 }
 shot() { sleep "${2:-0}"; adb exec-out screencap -p > "$OUT/$1.png"; log "print $1"; }
 open_url() { adb shell am start -a android.intent.action.VIEW -d "$1" -n $ACT >/dev/null; }
+# Abre o app e confere que ficou na frente (logo após o boot o launcher às vezes passa por cima).
+start_app() {
+  for _ in 1 2 3; do
+    adb shell am start -n $ACT >/dev/null; sleep 4
+    adb shell dumpsys activity activities 2>/dev/null | grep -q "topResumedActivity.*$PKG" && return 0
+    log "app não ficou na frente, abrindo de novo"
+  done
+}
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null; }
 # Está na tela algum texto que contém $1?
 has_text() {
@@ -103,10 +111,10 @@ REC=$!
 adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell input swipe 540 2000 540 600 300
 shot 00-icone-gaveta 3
-adb shell input keyevent KEYCODE_HOME
+adb shell input keyevent KEYCODE_HOME; sleep 4   # deixa o launcher assentar antes de abrir o app
 
 # ---------- Login ----------
-adb shell am start -n $ACT >/dev/null
+start_app
 shot 01-entrar 12
 has_text "Bem-vindo ao Pitou" && ok "Primeiro acesso abre direto na tela de entrar (sem página inicial)" || bad "Abrir o app (tela de login)"
 tap_field 0 && adb shell input text "$OWNER_EMAIL"
