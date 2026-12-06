@@ -107,6 +107,11 @@ geo -23.4253 -51.9386
 adb shell screenrecord --bit-rate 3000000 --time-limit 180 /sdcard/pitou.mp4 &
 REC=$!
 
+# Logo depois do boot o Google Play Services se atualiza e reinicia, e o Android mata junto os apps que
+# usam as fontes dele (a WebView). Espera o aparelho ter uns 3 minutos de ligado antes de começar.
+while [ "$(adb shell cut -d. -f1 /proc/uptime | tr -d '\r')" -lt 180 ]; do sleep 5; done
+log "aparelho ligado há $(adb shell cut -d. -f1 /proc/uptime | tr -d '\r') s"
+
 # ---------- Ícone na gaveta de apps ----------
 adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell input swipe 540 2000 540 600 300
