@@ -875,7 +875,7 @@ html.pt-in-app .pt-form-grid { grid-template-columns: 1fr; }
   .pt-app-code { animation: pt-pop .4s cubic-bezier(.3, 1.4, .5, 1) both; }
 }
 @keyframes pt-screen-in { from { opacity: .02; transform: translateX(14px); } to { opacity: 1; transform: none; } }
-@keyframes pt-rise { from { opacity: .02; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes pt-rise { from { transform: translateY(14px) scale(.985); } to { transform: none; } }
 @keyframes pt-pop { 0% { transform: scale(.6); opacity: .02; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
 @keyframes pt-fab-in { from { transform: translateY(30px) scale(.7); opacity: .02; } to { transform: none; opacity: 1; } }
 @keyframes pt-sheet-up { from { transform: translateY(8%); opacity: .02; } to { transform: none; opacity: 1; } }
