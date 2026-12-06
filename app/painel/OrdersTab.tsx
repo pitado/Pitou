@@ -1,5 +1,6 @@
 "use client";
 
+import { nativeApp, readClipboardText } from "../components/nativeApp";
 import { can } from "../../lib/roles";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -86,12 +87,16 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
   const [q, setQ] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [sound, setSound] = useState(false);
+  const [inApp, setInApp] = useState(false);
   const alerted = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     const v = store("pitou-pedidos-view");
     if (v === "lista" || v === "quadro" || v === "mapa") setView(v);
-    setSound(store("pitou-pedidos-som") === "1");
+    const app = nativeApp();
+    setInApp(Boolean(app?.startOrderAlerts));
+    // No app Android, o alerta é do próprio app (toca com o app fechado e a tela bloqueada).
+    setSound(app?.orderAlertsOn ? app.orderAlertsOn() : store("pitou-pedidos-som") === "1");
     const t = setInterval(() => setNow(Date.now()), 20000);
     return () => clearInterval(t);
   }, []);
@@ -155,7 +160,11 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
   const onTimePct = today.delivered ? Math.round(today.on_time / today.delivered * 100) : null;
 
   function chooseView(v: View) { setView(v); store("pitou-pedidos-view", v); }
-  function toggleSound() { const next = !sound; setSound(next); store("pitou-pedidos-som", next ? "1" : "0"); if (next) beep(); }
+  function toggleSound() {
+    const next = !sound; setSound(next); store("pitou-pedidos-som", next ? "1" : "0"); if (next) beep();
+    const app = nativeApp();
+    if (app?.startOrderAlerts) { if (next) app.startOrderAlerts(); else app.stopOrderAlerts?.(); }
+  }
 
   const chips: { id: Filter; label: string; count?: number; tone?: string }[] = [
     { id: "todos", label: "Todos", count: activeOrders.length },
@@ -165,6 +174,11 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
   ];
 
   return <>
+    {inApp && !sound && <div className="pt-card pt-app-alert">
+      <Bell size={22} aria-hidden="true" />
+      <div className="pt-grow"><b>Receba pedidos com o app fechado</b><span>Ligue o alerta e o celular toca com som forte quando chegar pedido, mesmo com a tela bloqueada.</span></div>
+      <button className="pt-btn pt-btn-sm" onClick={toggleSound}>Ligar alerta</button>
+    </div>}
     <div className="pt-stats">
       <div className="pt-stat"><b>{today.active}</b><span>Em andamento</span></div>
       <div className="pt-stat"><b>{today.delivered}</b><span>Entregues hoje{today.cancelled ? ` · ${today.cancelled} cancelado${today.cancelled > 1 ? "s" : ""}` : ""}</span></div>
@@ -196,7 +210,7 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
       </select>
       {can(data.user.role, "manage") ? <TargetEditor target={target} refresh={refresh} /> : <span className="pt-btn pt-btn-light pt-btn-sm" title="Tempo máximo até a entrega"><Target size={16} aria-hidden="true" /> Meta {target} min</span>}
       <button className="pt-btn pt-btn-light pt-btn-sm" onClick={toggleSound} aria-pressed={sound} title="Tocar um alerta quando um pedido atrasar ou o cliente avisar que está pronto">
-        {sound ? <Bell size={16} aria-hidden="true" /> : <BellOff size={16} aria-hidden="true" />} {sound ? "Alerta ligado" : "Alerta desligado"}
+        {sound ? <Bell size={16} aria-hidden="true" /> : <BellOff size={16} aria-hidden="true" />} {inApp ? (sound ? "Alerta de pedidos ligado" : "Ligar alerta de pedidos") : sound ? "Alerta ligado" : "Alerta desligado"}
       </button>
       <button className="pt-btn pt-btn-sm pt-toolbar-new" onClick={() => setCreating({})} title="Atalho: tecla N. Ou copie o pedido no WhatsApp e aperte Ctrl+V aqui."><Plus size={17} aria-hidden="true" /> Novo pedido</button>
       <div className="pt-chips" role="group" aria-label="Filtrar pedidos">
@@ -677,7 +691,7 @@ function NewOrderDialog({ data, initial, onClose, onCreated }: { data: Overview;
   async function openPaste() {
     setPasting(true);
     try {
-      const value = await navigator.clipboard.readText();
+      const value = await readClipboardText();
       if (value.trim()) { setPasted(value); applyText(value); }
     } catch { /* sem permissão: a pessoa cola no campo */ }
   }

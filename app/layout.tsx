@@ -51,5 +51,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#080A10" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="pt-BR" className={`${sora.variable} ${figtree.variable}`}><body>{children}<PitouAnalytics /></body></html>;
+  return <html lang="pt-BR" suppressHydrationWarning className={`${sora.variable} ${figtree.variable}`}><body>
+    {/* Dentro do app Android do Pitou: ajustes de visual de app (ver app.css, "pt-in-app"). */}
+    <script dangerouslySetInnerHTML={{ __html: "if(/PitouAndroid/.test(navigator.userAgent))document.documentElement.classList.add('pt-in-app')" }} />
+    {children}<PitouAnalytics /></body></html>;
 }
