@@ -754,20 +754,53 @@ button.pt-fleet-courier.stale { background: #6B7387; color: #0B0E15; }
 html.pt-in-app { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 html.pt-in-app body { overscroll-behavior: none; }
 html.pt-in-app button, html.pt-in-app .pt-btn, html.pt-in-app .pt-tabs, html.pt-in-app nav { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-html.pt-in-app .pt-auth-links { display: none; }
-@media (max-width: 720px) {
-  /* Abas do painel viram a barra de navegação de baixo, como nos apps. */
-  html.pt-in-app .pt-tabs {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; margin: 0; width: auto; max-width: none;
-    border-radius: 22px 22px 0 0; border-width: 1px 0 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-    gap: 2px; background: var(--card, #11141c); -webkit-mask-image: none; mask-image: none;
-    box-shadow: 0 -10px 30px rgba(0, 0, 0, .35);
-  }
-  html.pt-in-app .pt-tab {
-    flex: 1 0 74px; flex-direction: column; justify-content: center; gap: 3px; min-height: 56px; padding: 4px 6px;
-    font-size: 11px; line-height: 1.15; white-space: normal; text-align: center; border-radius: 16px;
-  }
-  html.pt-in-app .pt-tab svg { width: 22px; height: 22px; }
-  html.pt-in-app .pt-tab[aria-selected="true"] { background: color-mix(in srgb, var(--lime) 18%, transparent); color: var(--lime); }
-  html.pt-in-app .pt-main { padding-bottom: 96px; }
-}
+/* Até o React trocar para a versão do app, esconde a tela de login do site (evita piscar). */
+html.pt-in-app .pt-auth { visibility: hidden; }
+html.pt-in-app body { -webkit-user-select: none; user-select: none; }
+html.pt-in-app input, html.pt-in-app textarea, html.pt-in-app [contenteditable] { -webkit-user-select: text; user-select: text; }
+
+/* Login do app */
+.pt-applogin { min-height: 100dvh; display: flex; flex-direction: column; padding: 28px 22px 22px; gap: 26px; background: radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--lime) 22%, transparent), transparent 60%), var(--bg); }
+.pt-applogin-head { margin-top: 6vh; display: grid; gap: 10px; }
+.pt-applogin-logo { display: inline-grid; place-items: center; width: 76px; height: 76px; border-radius: 24px; background: #080A10; border: 1px solid var(--line-strong); box-shadow: 0 14px 40px rgba(0, 0, 0, .45); margin-bottom: 12px; }
+.pt-applogin-logo .pitou-logo { color: var(--lime); }
+.pt-applogin h1 { font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
+.pt-applogin-head p { color: var(--subtle); font-size: 16px; }
+.pt-applogin-form { display: grid; gap: 14px; }
+.pt-applogin-form .pt-field input { min-height: 56px; border-radius: 16px; font-size: 17px; padding: 0 16px; }
+.pt-applogin-forgot { justify-self: end; font-weight: 600; font-size: 14px; color: var(--lime); text-decoration: none; padding: 2px 0; }
+.pt-applogin-submit { min-height: 56px; font-size: 17px; margin-top: 6px; }
+.pt-applogin-foot { margin-top: auto; display: grid; gap: 14px; text-align: center; }
+.pt-applogin-foot button { border: 0; background: none; color: var(--subtle); font-size: 15px; padding: 10px; }
+.pt-applogin-foot button b { color: var(--lime); }
+.pt-applogin-foot p { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--faint); font-size: 13px; }
+
+/* Painel no app: barra de cima, barra de abas embaixo e folha "Mais" */
+.pt-appshell { min-height: 100dvh; }
+.pt-appbar { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-bottom: 1px solid var(--line); }
+.pt-appbar-text { display: grid; min-width: 0; }
+.pt-appbar-text small { color: var(--subtle); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-appbar-text b { font-size: 21px; line-height: 1.15; letter-spacing: -.01em; }
+.pt-appshell .pt-main { padding: 14px 14px calc(104px + env(safe-area-inset-bottom)); gap: 14px; }
+.pt-appshell .pt-card { border-radius: 22px; }
+.pt-appshell .pt-trial-note { padding: 10px 14px; font-size: 13px; border-radius: 14px; }
+.pt-appnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px rgba(0, 0, 0, .35); -webkit-user-select: none; user-select: none; }
+.pt-appnav button { display: grid; justify-items: center; gap: 4px; border: 0; background: none; color: var(--subtle); font-size: 11.5px; font-weight: 600; padding: 4px 0; }
+.pt-appnav button span { display: grid; place-items: center; width: 58px; height: 32px; border-radius: 999px; transition: background .15s ease; }
+.pt-appnav button[aria-current="page"] { color: var(--ink); }
+.pt-appnav button[aria-current="page"] span { background: color-mix(in srgb, var(--lime) 22%, transparent); color: var(--lime); }
+.pt-sheet-wrap { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; animation: pt-fade .18s ease; }
+.pt-sheet { width: 100%; max-height: 85dvh; overflow: auto; background: var(--card); border-radius: 28px 28px 0 0; padding: 10px 14px calc(18px + env(safe-area-inset-bottom)); animation: pt-up .22s ease; }
+.pt-sheet-grip { display: block; width: 40px; height: 4px; border-radius: 4px; background: var(--line-strong); margin: 0 auto 14px; }
+.pt-sheet-who { display: flex; align-items: center; gap: 12px; padding: 6px 8px 14px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.pt-sheet-who span { display: grid; min-width: 0; }
+.pt-sheet-who small { color: var(--subtle); overflow: hidden; text-overflow: ellipsis; }
+.pt-sheet ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.pt-sheet li button { width: 100%; display: flex; align-items: center; gap: 14px; border: 0; background: none; color: var(--ink); font-size: 16px; font-weight: 600; padding: 12px 8px; border-radius: 16px; text-align: left; }
+.pt-sheet li button:active { background: var(--line); }
+.pt-sheet li button > svg:last-child { margin-left: auto; color: var(--faint); }
+.pt-sheet-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.pt-sheet .pt-sheet-out { color: var(--red); }
+.pt-sheet .pt-sheet-out .pt-sheet-ic { background: var(--red-soft); }
+@keyframes pt-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pt-fade { from { opacity: 0; } to { opacity: 1; } }

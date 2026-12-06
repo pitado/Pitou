@@ -41,6 +41,8 @@ for n in root.iter('node'):
         if b[2] > b[0] and b[3] > b[1]: hits.append(((b[0]+b[2])//2, (b[1]+b[3])//2))
 if which == 'content':   # ignora o que está atrás da barra de abas fixa embaixo
     hits = [h for h in hits if 200 < h[1] < 2080]
+if which == 'nav':       # só a barra de abas de baixo
+    hits = [h for h in hits if h[1] > 2100]
 if hits:
     x, y = hits[-1] if which == 'last' else hits[0]; print(x, y)
 PY
@@ -95,12 +97,22 @@ adb shell input keyevent KEYCODE_HOME
 # ---------- Login ----------
 adb shell am start -n $ACT >/dev/null
 shot 01-entrar 12
-has_text "Entre na sua conta" && ok "Abrir o app (tela de login)" || bad "Abrir o app (tela de login)"
+has_text "Bem-vindo ao Pitou" && ok "Primeiro acesso abre direto na tela de entrar (sem página inicial)" || bad "Abrir o app (tela de login)"
 tap_field 0 && adb shell input text "$OWNER_EMAIL"
 tap_field 1 && adb shell input text "$OWNER_PASSWORD"
 adb shell input keyevent 66
 shot 02-painel-pedidos 12
 has_text "Novo pedido" 8 && ok "Login e painel de pedidos" || bad "Login e painel de pedidos"
+
+# Fecha o app de vez e abre de novo: tem que entrar direto no painel, sem pedir login.
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -n $ACT >/dev/null
+shot 02-reabriu-logado 10
+has_text "Novo pedido" 6 && ok "Login salvo: ao reabrir, entra direto no painel" || bad "Login salvo ao reabrir"
+# A página inicial do site não abre no app.
+open_url "$B/"
+sleep 8
+has_text "Novo pedido" 4 && ! has_text "do pedido à porta do cliente" 1 && ok "Página inicial do site não abre no app" || bad "Página inicial do site não abre no app"
 
 # ---------- Alerta de pedidos estilo app de delivery ----------
 wait_text() { for _ in $(seq 1 "${2:-15}"); do dump; grep -qiF "$1" /tmp/ui.xml && return 0; sleep 2; done; return 1; }
@@ -147,13 +159,18 @@ if tap_text "Novo pedido" content; then
 else bad "Formulário de novo pedido" "botão não encontrado"; fi
 
 # ---------- Abas do painel ----------
-for tab in "Histórico:04-historico" "Entregadores:05-entregadores" "Clientes e cashback:06-clientes" "Cardápio digital:07-cardapio-painel" "Sua marca:08-sua-marca" "Conta e plano:09-conta-e-plano"; do
+for tab in "Histórico:04-historico" "Entregadores:05-entregadores" "Cardápio:07-cardapio-painel" "Clientes e cashback:06-clientes" "Sua marca:08-sua-marca" "Conta e plano:09-conta-e-plano"; do
   name=${tab%%:*}; file=${tab##*:}
-  top; sleep 1
-  # As abas rolam para o lado: se a aba não está visível, arrasta a fileira de abas para a esquerda.
-  # No app as abas ficam na barra de baixo e rolam para o lado.
-  case "$name" in "Clientes e cashback"|"Cardápio digital"|"Sua marca"|"Conta e plano") adb shell input swipe 1000 2290 150 2290 300; sleep 1 ;; esac
-  if tap_text "$name"; then shot "$file" 5; ok "Aba $name"; else bad "Aba $name"; fi
+  case "$name" in
+    "Histórico"|"Entregadores"|"Cardápio")
+      if tap_text "$name" nav; then shot "$file" 5; ok "Aba $name"; else bad "Aba $name"; fi ;;
+    *)
+      # As outras ficam em "Mais", numa folha que sobe de baixo.
+      if tap_text "Mais" nav; then
+        [ "$name" = "Clientes e cashback" ] && shot 06a-mais 2
+        if tap_text "$name" last; then shot "$file" 5; ok "Aba $name (em Mais)"; else bad "Aba $name"; fi
+      else bad "Aba $name" "botão Mais não encontrado"; fi ;;
+  esac
   if [ "$name" = "Histórico" ]; then
     adb shell rm -f /sdcard/Download/pitou-entregas*.csv
     if tap_text "Baixar planilha"; then
@@ -162,6 +179,7 @@ for tab in "Histórico:04-historico" "Entregadores:05-entregadores" "Clientes e 
     else bad "Baixar planilha do Histórico (CSV)" "botão não encontrado"; fi
   fi
 done
+tap_text "Pedidos" nav >/dev/null
 
 # ---------- Cardápio digital público ----------
 if [ -n "${MENU_SLUG:-}" ]; then

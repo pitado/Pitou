@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 /**
  * Ponte com o app Android do Pitou (pasta android/). Dentro do app, a página ganha
  * `window.PitouAndroid`; no navegador comum, tudo aqui devolve null.
@@ -31,4 +32,10 @@ export async function readClipboardText(): Promise<string> {
   const bridge = nativeApp();
   if (bridge?.readClipboard) return bridge.readClipboard();
   return navigator.clipboard.readText();
+}
+
+const noop = () => () => {};
+/** Verdadeiro dentro do app Android (depois da hidratação; no servidor é sempre falso). */
+export function useInApp(): boolean {
+  return useSyncExternalStore(noop, () => /PitouAndroid/.test(navigator.userAgent), () => false);
 }
