@@ -122,7 +122,7 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val link = intent.data
-        if (link != null && isPitou(link)) webView.loadUrl(link.toString())
+        if (link != null && isPitou(link)) webView.loadUrl(if (isSitePage(link)) appUrl(if (hasSession()) "/painel" else "/entrar") else link.toString())
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -158,7 +158,7 @@ class MainActivity : Activity() {
     /** Link aberto de fora (WhatsApp, SMS) ou, ao tocar no ícone, a última área usada no app. */
     private fun startUrl(intent: Intent?): String {
         val link = intent?.data
-        if (link != null && isPitou(link)) return link.toString()
+        if (link != null && isPitou(link) && !isSitePage(link)) return link.toString()
         val last = prefs().getString(PREF_LAST_URL, null)
         if (last != null && isPitou(Uri.parse(last))) return last
         // Já entrou antes (login salvo): vai direto ao painel. Primeiro acesso: tela de entrar.
@@ -338,6 +338,15 @@ class MainActivity : Activity() {
             // Espera o React montar a versão do app antes de tirar a tela de abertura.
             if (url.startsWith("http")) view.postDelayed({ hideSplash() }, 450)
             else hideSplash()
+        }
+
+        /** Se o motor do WebView cair, abre a tela de novo em vez de fechar o app. */
+        override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+            android.util.Log.e("Pitou", "WebView caiu (crash=${detail.didCrash()}), recriando a tela")
+            root.removeView(view)
+            view.destroy()
+            recreate()
+            return true
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
