@@ -154,7 +154,8 @@ has_text "Novo pedido" 4 && ! has_text "do pedido à porta do cliente" 1 && ok "
 wait_text() { for _ in $(seq 1 "${2:-15}"); do dump; grep -qiF "$1" /tmp/ui.xml && return 0; sleep 2; done; return 1; }
 if tap_text "Ligar alerta"; then
   sleep 4; shot 02a-alerta-ligado 1
-  has_text "Alerta de pedidos ligado" 3 && ok "Ligar alerta de pedidos no painel" || bad "Ligar alerta de pedidos no painel"
+  # Ligado, o cartão do alerta some (o app mostra a notificação fixa do alerta).
+  ! has_text "Toca mesmo com o app fechado" 2 && ok "Ligar alerta de pedidos no painel" || bad "Ligar alerta de pedidos no painel"
 else bad "Ligar alerta de pedidos no painel" "botão não encontrado"; fi
 posted() { adb shell dumpsys notification --noredact 2>/dev/null | grep -q "$1"; }
 adb shell input keyevent KEYCODE_HOME; sleep 3

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { api, brl, dateTime, phone } from "../components/client";
+import { useInApp } from "../components/nativeApp";
 import type { Overview } from "./types";
 
 type Customer = { id: string; name: string | null; phone: string; cashback_balance: number; orders: number; spent: number; last_order_at: string | null };
@@ -10,6 +11,8 @@ type Totals = { customers: number; balance: number; earned: number; redeemed: nu
 export default function CustomersTab({ data, refresh }: { data: Overview; refresh: () => Promise<void> }) {
   const e = data.establishment;
   const [q, setQ] = useState("");
+  const app = useInApp();
+  const [editing, setEditing] = useState(false);
   const [list, setList] = useState<Customer[]>([]);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [error, setError] = useState("");
@@ -46,9 +49,14 @@ export default function CustomersTab({ data, refresh }: { data: Overview; refres
   }
 
   return <>
+    {app && !editing ? <div className="pt-card pt-app-row">
+      <div className="pt-grow"><b>Cashback {e.cashback_percent > 0 ? `${String(e.cashback_percent).replace(".", ",")}%` : "desligado"}</b>
+        <span>{e.cashback_percent > 0 ? `O cliente ganha ${String(e.cashback_percent).replace(".", ",")}% de volta para o próximo pedido.` : "Dê saldo de volta para o cliente pedir de novo."}</span></div>
+      <button className="pt-btn pt-btn-sm pt-btn-light" onClick={() => setEditing(true)}>{e.cashback_percent > 0 ? "Alterar" : "Ligar"}</button>
+    </div> :
     <div className="pt-card pt-stack">
       <h2>Cashback</h2>
-      <p className="pt-muted pt-intro" tabIndex={0}>O cliente é identificado pelo telefone. Quando a entrega é concluída, ele ganha uma porcentagem do valor pago como saldo para usar no próximo pedido. O saldo usado é descontado na criação do pedido e devolvido se ele for cancelado. A regra de cashback fica registrada na criação de cada pedido.</p>
+      <p className="pt-muted pt-intro" tabIndex={0}>{app ? "O cliente é reconhecido pelo telefone. Quando a entrega termina, ganha a porcentagem do valor como saldo para o próximo pedido." : <>O cliente é identificado pelo telefone. Quando a entrega é concluída, ele ganha uma porcentagem do valor pago como saldo para usar no próximo pedido. O saldo usado é descontado na criação do pedido e devolvido se ele for cancelado. A regra de cashback fica registrada na criação de cada pedido.</>}</p>
       <form className="pt-form-grid" style={{ alignItems: "end" }} onSubmit={save}>
         <label className="pt-field"><span>Porcentagem de cashback (%)</span><input name="cashback_percent" inputMode="decimal" defaultValue={String(e.cashback_percent).replace(".", ",")} /></label>
         <label className="pt-field"><span>Pedido mínimo para ganhar (R$)</span><input name="cashback_min_order" inputMode="decimal" defaultValue={String(e.cashback_min_order).replace(".", ",")} /></label>
@@ -56,13 +64,14 @@ export default function CustomersTab({ data, refresh }: { data: Overview; refres
       </form>
       {e.cashback_percent === 0 && <p className="pt-notice">O cashback está desligado. Defina uma porcentagem acima de 0 para ativar.</p>}
       {saved && <p className="pt-success">Configuração salva.</p>}
+      {app && <button className="pt-btn pt-btn-light pt-btn-sm" onClick={() => setEditing(false)}>Fechar</button>}
       {error && <p className="pt-error" role="alert">{error}</p>}
-    </div>
+    </div>}
     {totals && <div className="pt-stats">
       <div className="pt-stat"><b>{totals.customers}</b><span>Clientes</span></div>
       <div className="pt-stat"><b>{brl(totals.earned)}</b><span>Cashback gerado</span></div>
       <div className="pt-stat"><b>{brl(totals.redeemed)}</b><span>Cashback usado</span></div>
-      <div className="pt-stat"><b>{brl(totals.balance)}</b><span>Saldo disponível dos clientes</span></div>
+      {!app && <div className="pt-stat"><b>{brl(totals.balance)}</b><span>Saldo disponível dos clientes</span></div>}
     </div>}
     <div className="pt-card pt-stack">
       <div className="pt-between"><h2>Clientes</h2>

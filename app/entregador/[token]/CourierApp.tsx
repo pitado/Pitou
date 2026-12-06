@@ -229,7 +229,7 @@ export default function CourierApp({ token }: { token: string }) {
           onSubmit={code => setStatus(o, "delivered", code)} />}
       </div>;
     })}
-    <p className="pt-footer-note">Não compartilhe este link. Ele dá acesso às suas entregas.</p>
+    {!inApp && <p className="pt-footer-note">Não compartilhe este link. Ele dá acesso às suas entregas.</p>}
   </div></main>;
 }
 

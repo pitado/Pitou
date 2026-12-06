@@ -5,6 +5,7 @@ import { Bike, Check, ChevronDown, Copy, HandCoins, Map as MapIcon, MessageCircl
 import FleetMap, { type FleetCourier } from "../components/FleetMap";
 import { ago, api, ApiError, brl, dateTime, phone, statusLabel, toPoint, vehicleLabel, whatsappUrl } from "../components/client";
 import type { Courier, Overview } from "./types";
+import { useInApp } from "../components/nativeApp";
 
 type Stats = {
   id: string; today_delivered: number; today_avg_minutes: number | null; today_revenue: number;
@@ -27,6 +28,7 @@ function courierState(c: Courier, now: number): State {
 }
 
 export default function CouriersTab({ data, refresh }: { data: Overview; refresh: () => Promise<void> }) {
+  const inApp = useInApp();
   const { couriers, plan, establishment } = data;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -91,13 +93,17 @@ export default function CouriersTab({ data, refresh }: { data: Overview; refresh
   }
 
   return <>
-    <div className="pt-stats">
+    {inApp ? <div className="pt-stats">
+      <div className="pt-stat"><b>{count("route")}</b><span>Em entrega</span></div>
+      <div className="pt-stat"><b>{count("free")}</b><span>Disponíveis</span></div>
+      <div className="pt-stat"><b>{brl(totalDue)}</b><span>A pagar</span></div>
+    </div> : <div className="pt-stats">
       <div className="pt-stat"><b>{count("route")}</b><span>Em entrega agora{count("waiting") ? ` · ${count("waiting")} aguardando saída` : ""}</span></div>
       <div className="pt-stat"><b>{count("free")}</b><span>Disponíveis (sinal nos últimos 10 min)</span></div>
       <div className="pt-stat"><b>{count("offline")}</b><span>Sem sinal</span></div>
       <div className="pt-stat"><b>{Object.values(stats).reduce((s, x) => s + x.today_delivered, 0)}</b><span>Entregas da equipe hoje</span></div>
       <div className="pt-stat"><b>{brl(totalDue)}</b><span>A pagar aos entregadores</span></div>
-    </div>
+    </div>}
     <div className="pt-card pt-stack">
       <div className="pt-between">
         <div>
@@ -160,6 +166,7 @@ function CourierCard({ courier: c, state, stats: s, current, loadedAt, now, esta
   courier: Courier; state: State; stats?: Stats; current: Current[]; loadedAt: string; now: number; establishment: string;
   refresh: () => Promise<void>; onLink: (url: string) => void;
 }) {
+  const inApp = useInApp();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
@@ -201,8 +208,9 @@ function CourierCard({ courier: c, state, stats: s, current, loadedAt, now, esta
         <div className="pt-grow">
           <div className="pt-row" style={{ gap: 8 }}><h3>{c.name}</h3><span className={"pt-state " + info.cls}><i />{info.label}</span></div>
           <p className="pt-small pt-muted" style={{ marginTop: 3 }}>
+            {inApp ? <>{vehicleLabel[c.vehicle_type] || "Moto"}{c.active ? (c.last_seen ? ` · GPS ${ago(c.last_seen, now)}` : " · ainda não entrou") : " · sem acesso"}</> : <>
             {vehicleLabel[c.vehicle_type] || "Moto"}{c.phone ? " · " + phone(c.phone) : ""} · {c.active ? (c.has_link ? "link ativo" : "sem link ativo") : "sem acesso"}
-            {c.active && ` · sinal ${ago(c.last_seen, now)}`}
+            {c.active && ` · sinal ${ago(c.last_seen, now)}`}</>}
           </p>
         </div>
         {c.phone && <div className="pt-row" style={{ gap: 6 }}>
@@ -215,18 +223,20 @@ function CourierCard({ courier: c, state, stats: s, current, loadedAt, now, esta
         {current.map(o => <li key={o.id}><span className={"pt-badge " + o.status}>{statusLabel[o.status]}</span> <b>#{o.number ?? "–"}</b> {o.customer_name}<small className="pt-muted"> · {o.destination}</small></li>)}
       </ul>}
 
-      <div className="pt-metrics">
+      {inApp ? <p className="pt-courier-line">
+        <b>{s?.today_delivered ?? 0}</b> hoje · <b>{s?.week_delivered ?? 0}</b> em 7 dias{s && s.week_delivered ? <> · <b>{pct(s.week_on_time, s.week_delivered)}</b> no prazo</> : null}
+      </p> : <div className="pt-metrics">
         <div><span>Hoje</span><b>{s?.today_delivered ?? "–"}</b><small>entrega{s?.today_delivered === 1 ? "" : "s"}{s?.today_avg_minutes != null ? ` · ${s.today_avg_minutes} min` : ""}</small></div>
         <div><span>7 dias</span><b>{s?.week_delivered ?? "–"}</b><small>{s?.week_avg_minutes != null ? `${s.week_avg_minutes} min médio` : "entregas"}</small></div>
         <div><span>No prazo</span><b>{s ? pct(s.week_on_time, s.week_delivered) : "–"}</b><small>últimos 7 dias</small></div>
         <div><span>Com código</span><b>{s ? pct(s.week_verified, s.week_delivered) : "–"}</b><small>{s?.week_cancelled ? `${s.week_cancelled} cancelada${s.week_cancelled > 1 ? "s" : ""}` : "sem cancelamentos"}</small></div>
-      </div>
+      </div>}
 
       <div className="pt-payout">
         <HandCoins size={20} aria-hidden="true" />
         <div className="pt-grow">
           <b>{s ? brl(s.unpaid_amount) : "–"} a pagar</b>
-          <small className="pt-muted">{c.fee_per_delivery ? `${brl(c.fee_per_delivery)} por entrega` : "Defina o valor por entrega em Editar"}{s?.unpaid_deliveries ? ` · ${s.unpaid_deliveries} entrega${s.unpaid_deliveries > 1 ? "s" : ""} desde ${dateTime(s.unpaid_since)}` : ""}{s?.last_payout_at ? ` · último acerto ${ago(s.last_payout_at, now)}` : ""}</small>
+          <small className="pt-muted">{c.fee_per_delivery ? `${brl(c.fee_per_delivery)} por entrega` : "Defina o valor por entrega em Editar"}{!inApp && s?.unpaid_deliveries ? ` · ${s.unpaid_deliveries} entrega${s.unpaid_deliveries > 1 ? "s" : ""} desde ${dateTime(s.unpaid_since)}` : ""}{s?.last_payout_at ? ` · último acerto ${ago(s.last_payout_at, now)}` : ""}</small>
         </div>
         {s && s.unpaid_deliveries > 0 && (!confirmSettle
           ? <button className="pt-btn pt-btn-sm" disabled={busy} onClick={() => setConfirmSettle(true)}>Acertar</button>
