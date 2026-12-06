@@ -215,7 +215,7 @@ fi
 # No painel, o botão "Código para o app" mostra o código (print); o teste usa um código gerado pela API.
 open_url "$B/painel"; sleep 8
 tap_text "Entregadores" nav >/dev/null; sleep 4
-if tap_text "Código para o app"; then shot 05b-codigo-para-o-app 4; has_text "Enviar no WhatsApp" 3 && ok "Painel gera código do entregador para o app" || bad "Painel gera código do entregador para o app"
+if tap_text "Código para o app" content; then shot 05b-codigo-para-o-app 4; has_text "Enviar no WhatsApp" 3 && ok "Painel gera código do entregador para o app" || bad "Painel gera código do entregador para o app"
 else bad "Painel gera código do entregador para o app" "botão não encontrado"; fi
 eval "$(node scripts/qa/android-courier-code.mjs "$OWNER_EMAIL" "$OWNER_PASSWORD")"
 open_url "$B/entrar?entregador"

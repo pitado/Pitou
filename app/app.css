@@ -874,12 +874,14 @@ html.pt-in-app .pt-form-grid { grid-template-columns: 1fr; }
   /* Aviso de alerta ligado e código do entregador chamam atenção ao aparecer. */
   .pt-app-code { animation: pt-pop .4s cubic-bezier(.3, 1.4, .5, 1) both; }
 }
-@keyframes pt-screen-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
-@keyframes pt-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@keyframes pt-pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
-@keyframes pt-fab-in { from { transform: translateY(30px) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes pt-sheet-up { from { transform: translateY(8%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pt-screen-in { from { opacity: .02; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes pt-rise { from { opacity: .02; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes pt-pop { 0% { transform: scale(.6); opacity: .02; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes pt-fab-in { from { transform: translateY(30px) scale(.7); opacity: .02; } to { transform: none; opacity: 1; } }
+@keyframes pt-sheet-up { from { transform: translateY(8%); opacity: .02; } to { transform: none; opacity: 1; } }
 
+/* As animações nunca partem de opacidade 0: o Chrome não avisa o leitor de tela quando a opacidade
+   muda pela animação, e o conteúdo ficaria invisível para ele (TalkBack). */
 /* App: telas secundárias mais enxutas (busca + Filtros no Histórico, textos longos recolhidos). */
 .pt-history-appbar { display: flex; gap: 8px; align-items: center; }
 .pt-history-appbar input { flex: 1; min-width: 0; min-height: 46px; }
