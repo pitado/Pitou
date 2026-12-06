@@ -179,7 +179,10 @@ class MainActivity : Activity() {
     private fun hideSplash() {
         val v = splash ?: return
         splash = null
-        v.animate().alpha(0f).setDuration(220).withEndAction { root.removeView(v) }.start()
+        v.isClickable = false
+        v.animate().alpha(0f).setDuration(220).start()
+        // Remove de qualquer jeito (com animações desligadas o fim da animação pode não ser avisado).
+        root.postDelayed({ v.visibility = View.GONE; root.removeView(v) }, 260)
     }
 
     private fun rememberArea(url: String) {
