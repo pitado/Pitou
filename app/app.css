@@ -841,3 +841,41 @@ html.pt-in-app .pt-form-grid { grid-template-columns: 1fr; }
 .pt-applogin-form .pt-applogin-code { font-family: var(--p-display); font-size: 26px !important; letter-spacing: .3em; text-align: center; }
 .pt-applogin-hint { color: var(--subtle); font-size: 13px; text-align: center; }
 .pt-applogin-forgot { color: var(--lime) !important; }
+
+/* ---------- Animações do app (só dentro do app Android) ---------- */
+.pt-screen { display: grid; gap: inherit; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.pt-screen > * { min-width: 0; }
+.pt-appshell .pt-main { gap: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Troca de aba: a tela nova entra deslizando de leve. */
+  .pt-appshell .pt-screen { animation: pt-screen-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+  /* Itens de lista e cartões aparecem em cascata. */
+  .pt-appshell .pt-screen > *, .pt-appshell .pt-order-list > * { animation: pt-rise .34s cubic-bezier(.2, .8, .2, 1) both; }
+  .pt-appshell .pt-screen > *:nth-child(2), .pt-appshell .pt-order-list > *:nth-child(2) { animation-delay: .04s; }
+  .pt-appshell .pt-screen > *:nth-child(3), .pt-appshell .pt-order-list > *:nth-child(3) { animation-delay: .08s; }
+  .pt-appshell .pt-screen > *:nth-child(4), .pt-appshell .pt-order-list > *:nth-child(4) { animation-delay: .12s; }
+  .pt-appshell .pt-screen > *:nth-child(n+5), .pt-appshell .pt-order-list > *:nth-child(n+5) { animation-delay: .16s; }
+  /* Toque: tudo que é botão afunda um pouco, como num app. */
+  html.pt-in-app button, html.pt-in-app .pt-btn, html.pt-in-app .pt-chip, html.pt-in-app a.pt-icon-ghost, html.pt-in-app .pt-order-item { transition: transform .12s ease, background-color .15s ease, opacity .15s ease; }
+  html.pt-in-app button:active, html.pt-in-app .pt-btn:active, html.pt-in-app .pt-chip:active, html.pt-in-app .pt-order-item:active { transform: scale(.96); }
+  /* Barra de abas: o ícone da aba escolhida dá um pulinho. */
+  .pt-appnav button[aria-current="page"] span { animation: pt-pop .32s cubic-bezier(.3, 1.6, .5, 1); }
+  .pt-appnav button span { transition: background-color .2s ease, width .2s ease; }
+  /* Botão + entra com um "pop". */
+  .pt-appshell .pt-fab { animation: pt-fab-in .4s cubic-bezier(.3, 1.5, .5, 1) .15s both; }
+  /* Janelas em tela cheia sobem de baixo. */
+  html.pt-in-app .pt-dialog[open] { animation: pt-sheet-up .3s cubic-bezier(.2, .8, .2, 1); }
+  html.pt-in-app .pt-dialog[open]::backdrop { animation: pt-fade .3s ease; }
+  /* Tela de entrar: logo, título e campos entram em sequência. */
+  .pt-applogin-logo { animation: pt-pop .5s cubic-bezier(.3, 1.5, .5, 1) both; }
+  .pt-applogin-head h1, .pt-applogin-head p { animation: pt-rise .45s cubic-bezier(.2, .8, .2, 1) .08s both; }
+  .pt-applogin-who, .pt-applogin-form { animation: pt-rise .45s cubic-bezier(.2, .8, .2, 1) .16s both; }
+  .pt-applogin-who button { transition: background-color .2s ease, color .2s ease; }
+  /* Aviso de alerta ligado e código do entregador chamam atenção ao aparecer. */
+  .pt-app-code { animation: pt-pop .4s cubic-bezier(.3, 1.4, .5, 1) both; }
+}
+@keyframes pt-screen-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes pt-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes pt-pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes pt-fab-in { from { transform: translateY(30px) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pt-sheet-up { from { transform: translateY(8%); opacity: 0; } to { transform: none; opacity: 1; } }

@@ -155,7 +155,7 @@ export default function Panel() {
       {data?.access.reason === "trial" && current !== "conta" && can(role, "owner") && <p className="pt-card pt-small pt-trial-note">
         Teste grátis até {new Date(data.access.trialEndsAt || "").toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. <a href="#conta" onClick={e => { e.preventDefault(); choose("conta"); }}>Assine em Conta e plano</a> para continuar depois disso.
       </p>}
-      {blocked ? null : !data ? !error && <p className="pt-muted">Carregando o painel…</p> : <>
+      {blocked ? null : !data ? !error && <p className="pt-muted">Carregando o painel…</p> : <div key={current} className="pt-screen">
         {current === "pedidos" && <OrdersTab data={data} refresh={refresh} goTo={choose} />}
         {current === "historico" && <HistoryTab couriers={data.couriers} />}
         {current === "entregadores" && <CouriersTab data={data} refresh={refresh} />}
@@ -163,7 +163,7 @@ export default function Panel() {
         {current === "cardapio" && <MenuTab data={data} refresh={refresh} />}
         {current === "marca" && <BrandTab data={data} refresh={refresh} onLive={setLive} />}
         {current === "conta" && <AccountTab data={data} refresh={refresh} />}
-      </>}
+      </div>}
     </main>
   </div>;
 }
