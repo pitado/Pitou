@@ -14,4 +14,18 @@
     <string name="download_started">Baixando %1$s…</string>
     <string name="download_saved">%1$s salvo em Downloads.</string>
     <string name="download_failed">Não foi possível baixar o arquivo.</string>
+    <string name="channel_orders">Pedidos novos</string>
+    <string name="channel_orders_desc">Som forte e aviso no topo da tela quando chega pedido.</string>
+    <string name="channel_info">Avisos do Pitou</string>
+    <string name="channel_status">Recebendo pedidos</string>
+    <string name="alerts_status_title">Recebendo pedidos</string>
+    <string name="alerts_status_text">Você será avisado com som quando chegar pedido novo.</string>
+    <string name="alerts_turn_off">Desligar</string>
+    <string name="alerts_login_title">Entre de novo no Pitou</string>
+    <string name="alerts_login_text">Para continuar recebendo o alerta de pedidos, abra o app e entre na sua conta.</string>
+    <string name="alert_new_order">Novo pedido! 🛵</string>
+    <string name="alert_customer_ready">Cliente pronto para receber</string>
+    <string name="alert_customer_ready_text">avisou que está pronto.</string>
+    <string name="alert_open">Ver pedido</string>
+    <string name="alert_silence">Silenciar</string>
 </resources>

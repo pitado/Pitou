@@ -41,6 +41,7 @@ class MainActivity : Activity() {
 
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
+    private lateinit var root: FrameLayout
     /** Endereço que não abriu por falta de internet; recarrega sozinho quando a conexão volta. */
     private var failedUrl: String? = null
     private var cameraUri: Uri? = null
@@ -56,7 +57,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#080A10")) }
+        root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#080A10")) }
         webView = WebView(this).apply { setBackgroundColor(Color.parseColor("#080A10")) }
         root.addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // Barrinha verde no topo enquanto a página carrega.
@@ -113,11 +114,18 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        // Com o app na frente, o painel já mostra o pedido: para o som repetido.
+        OrderAlertService.appInFront = true
+        OrderAlertService.silence(this)
+        if (OrderAlertService.isEnabled(this) && !OrderAlertService.running) {
+            try { OrderAlertService.enable(this, site.toString()) } catch (_: Exception) {}
+        }
     }
 
     override fun onPause() {
         // Mantém o login salvo mesmo se o Android fechar o app.
         CookieManager.getInstance().flush()
+        OrderAlertService.appInFront = false
         webView.onPause()
         super.onPause()
     }
@@ -171,6 +179,13 @@ class MainActivity : Activity() {
     }
 
     fun stopTracking() = LocationService.stop(this)
+
+    fun startOrderAlerts() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+        }
+        OrderAlertService.enable(this, site.toString())
+    }
 
     private fun hasLocationPermission() =
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
@@ -269,6 +284,8 @@ class MainActivity : Activity() {
 
         override fun onPageFinished(view: WebView, url: String) {
             if (url.startsWith("http") && url != failedUrl) failedUrl = null
+            // A cor da página pode mudar depois que os dados carregam (tema da marca do estabelecimento).
+            for (delay in longArrayOf(0, 1500, 4000)) view.postDelayed({ matchSystemBars() }, delay)
             rememberArea(url)
             CookieManager.getInstance().flush()
         }
@@ -277,6 +294,29 @@ class MainActivity : Activity() {
             if (request.isForMainFrame) {
                 failedUrl = request.url.toString()
                 view.loadDataWithBaseURL(null, offlinePage(request.url.toString()), "text/html", "utf-8", null)
+            }
+        }
+    }
+
+    /** Barra de status e de navegação na mesma cor do topo da página, com ícones claros ou escuros. */
+    private fun matchSystemBars() {
+        val js = "(function(){var e=document.elementFromPoint(innerWidth/2,6)||document.body;" +
+            "while(e){var c=getComputedStyle(e).backgroundColor;if(c&&!/rgba\\(.*,\\s*0\\)/.test(c)&&c!=='transparent')return c;e=e.parentElement}" +
+            "return getComputedStyle(document.body).backgroundColor})()"
+        webView.evaluateJavascript(js) { raw ->
+            val m = Regex("rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)").find(raw ?: return@evaluateJavascript) ?: return@evaluateJavascript
+            val (r, g, b) = m.destructured.toList().map { it.toInt() }
+            val color = Color.rgb(r, g, b)
+            val light = (0.299 * r + 0.587 * g + 0.114 * b) > 160
+            root.setBackgroundColor(color)
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT < 35) { window.statusBarColor = color; window.navigationBarColor = color }
+            if (Build.VERSION.SDK_INT >= 30) {
+                val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = if (light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
             }
         }
     }

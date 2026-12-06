@@ -9,6 +9,9 @@ type Bridge = {
   stopTracking(): void;
   trackingStatus(): string;
   readClipboard?(): string;
+  startOrderAlerts?(): void;
+  stopOrderAlerts?(): void;
+  orderAlertsOn?(): boolean;
 };
 
 export function nativeApp(): Bridge | null {

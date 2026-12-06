@@ -24,6 +24,16 @@ class PitouBridge(private val activity: MainActivity) {
         activity.runOnUiThread { activity.stopTracking() }
     }
 
+    /** Alerta de pedidos novos com o app fechado (som forte e aviso no topo, estilo app de delivery). */
+    @JavascriptInterface
+    fun startOrderAlerts() { activity.runOnUiThread { activity.startOrderAlerts() } }
+
+    @JavascriptInterface
+    fun stopOrderAlerts() { activity.runOnUiThread { OrderAlertService.disable(activity) } }
+
+    @JavascriptInterface
+    fun orderAlertsOn(): Boolean = OrderAlertService.isEnabled(activity)
+
     /** Lê a área de transferência (só quando a pessoa toca em colar). */
     @JavascriptInterface
     fun readClipboard(): String {

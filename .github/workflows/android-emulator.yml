@@ -3,7 +3,7 @@ name: App Android no emulador
 # faz o fluxo do entregador com GPS simulado e guarda prints e vídeo (artefato pitou-android-emulador).
 on:
   pull_request:
-    paths: ['android/**', 'app/entregador/**', 'app/components/nativeApp.ts', 'scripts/qa/android-*', '.github/workflows/android-emulator.yml']
+    paths: ['android/**', 'app/entregador/**', 'app/painel/**', 'app/api/painel/**', 'app/layout.tsx', 'app/app.css', 'app/components/nativeApp.ts', 'scripts/qa/android-*', '.github/workflows/android-emulator.yml']
   workflow_dispatch:
 
 permissions:

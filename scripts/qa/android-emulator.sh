@@ -100,6 +100,33 @@ adb shell input keyevent 66
 shot 02-painel-pedidos 12
 has_text "Novo pedido" 8 && ok "Login e painel de pedidos" || bad "Login e painel de pedidos"
 
+# ---------- Alerta de pedidos estilo app de delivery ----------
+wait_text() { for _ in $(seq 1 "${2:-15}"); do dump; grep -qiF "$1" /tmp/ui.xml && return 0; sleep 2; done; return 1; }
+if tap_text "Ligar alerta"; then
+  sleep 4; shot 02a-alerta-ligado 1
+  has_text "Alerta de pedidos ligado" 3 && ok "Ligar alerta de pedidos no painel" || bad "Ligar alerta de pedidos no painel"
+else bad "Ligar alerta de pedidos no painel" "botão não encontrado"; fi
+adb shell input keyevent KEYCODE_HOME; sleep 3
+node scripts/qa/android-menu-order.mjs "$OWNER_EMAIL" "$OWNER_PASSWORD" "$MENU_SLUG" "Carlos Lima"
+if wait_text "Carlos Lima" 20; then
+  adb exec-out screencap -p > "$OUT/02b-pedido-novo-app-fechado.png"; ok "Aviso de pedido novo com o app fechado (som + aviso no topo)"
+else shot 02b-pedido-novo-app-fechado 0; bad "Aviso de pedido novo com o app fechado"; fi
+sleep 3
+adb shell cmd statusbar expand-notifications
+shot 02c-notificacoes 3
+adb shell cmd statusbar collapse
+# Com a tela bloqueada.
+adb shell input keyevent KEYCODE_SLEEP; sleep 2
+node scripts/qa/android-menu-order.mjs "$OWNER_EMAIL" "$OWNER_PASSWORD" "$MENU_SLUG" "Juliana Prado"
+sleep 22
+adb shell input keyevent KEYCODE_WAKEUP; sleep 2
+shot 02d-tela-bloqueada 1
+has_text "Juliana Prado" 4 && ok "Aviso de pedido novo na tela bloqueada" || bad "Aviso de pedido novo na tela bloqueada"
+adb shell wm dismiss-keyguard 2>/dev/null; adb shell input keyevent 82; sleep 1
+adb shell am start -n $ACT >/dev/null
+shot 02e-painel-pedidos-do-cardapio 8
+has_text "Juliana" 4 && ok "Painel mostra os pedidos do cardápio ao abrir" || bad "Painel mostra os pedidos do cardápio ao abrir"
+
 # ---------- Novo pedido ----------
 if tap_text "Novo pedido"; then
   shot 03-novo-pedido 4
@@ -113,7 +140,8 @@ for tab in "Histórico:04-historico" "Entregadores:05-entregadores" "Clientes e 
   name=${tab%%:*}; file=${tab##*:}
   top; sleep 1
   # As abas rolam para o lado: se a aba não está visível, arrasta a fileira de abas para a esquerda.
-  case "$name" in "Cardápio digital"|"Sua marca"|"Conta e plano") adb shell input swipe 1000 417 150 417 300; sleep 1 ;; esac
+  # No app as abas ficam na barra de baixo e rolam para o lado.
+  case "$name" in "Clientes e cashback"|"Cardápio digital"|"Sua marca"|"Conta e plano") adb shell input swipe 1000 2290 150 2290 300; sleep 1 ;; esac
   if tap_text "$name"; then shot "$file" 5; ok "Aba $name"; else bad "Aba $name"; fi
   if [ "$name" = "Histórico" ]; then
     adb shell rm -f /sdcard/Download/pitou-entregas*.csv
