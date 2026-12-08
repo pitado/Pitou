@@ -1,6 +1,5 @@
 // Número público de atendimento (formato internacional, apenas dígitos).
-// Preencher após a confirmação do número comercial do Pitou.
-const commercialWhatsApp: string = "";
+const commercialWhatsApp: string = "5544998603509";
 
 export default function WhatsAppContact() {
   if (!/^[1-9]\d{7,14}$/.test(commercialWhatsApp)) return null;
