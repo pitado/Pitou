@@ -79,7 +79,7 @@ export default function PitouAnalytics() {
   }
   if (!ready) return null;
   if (choice && !open) return <button type="button" onClick={() => setOpen(true)}>Preferências de cookies</button>;
-  return <aside aria-label="Preferências de cookies" style={{ position: "fixed", zIndex: 1000, bottom: 12, left: 12, right: 12, maxWidth: 460, background: "#fff", color: "#17211a", padding: 16, borderRadius: 12, boxShadow: "0 3px 24px #0003" }}>
+  return <aside className="pitou-cookie-consent" aria-label="Preferências de cookies" style={{ position: "fixed", zIndex: 1000, bottom: 12, left: 12, right: 12, maxWidth: 460, background: "#fff", color: "#17211a", padding: 16, borderRadius: 12, boxShadow: "0 3px 24px #0003" }}>
     <p>Permitir que o Google Analytics use cookies para medir visitas, campanhas e uso do Pitou? Você pode mudar sua escolha em Preferências de cookies.</p>
     <button type="button" onClick={() => save("denied")}>Recusar</button>{" "}
     <button type="button" onClick={() => save("granted")}>Permitir</button>

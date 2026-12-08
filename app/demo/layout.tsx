@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import WhatsAppContact from "../components/WhatsAppContact";
 
 export const metadata: Metadata = {
   title: { absolute: "Demonstração de entregas · Pitou" },
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function DemoLayout({ children }: { children: ReactNode }) {
-  return children;
+  return <>{children}<WhatsAppContact demo /></>;
 }

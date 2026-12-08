@@ -68,3 +68,43 @@ body {
 .pt-art-joinha, .pt-art-caixas, .pt-art-pacotes { isolation: isolate; }
 .pt-art-joinha::before, .pt-art-caixas::before, .pt-art-pacotes::before { content: ""; position: absolute; z-index: -1; left: 6%; right: 6%; bottom: 0; height: 64%; border-radius: 999px 999px 0 0; background: #EEF8DA; }
 .pt-art-pacotes::before { left: 0; right: 0; height: 80%; }
+
+
+/* Atendimento comercial flutuante: pulinhos breves com intervalo. */
+a.pitou-whatsapp-contact {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #128C4B;
+  text-decoration: none;
+  color: #fff;
+  box-shadow: 0 8px 28px rgba(0,0,0,.35);
+  animation: lp-whatsapp-hop 4s ease-in-out infinite;
+}
+a.pitou-whatsapp-contact:hover, a.pitou-whatsapp-contact:focus-visible { animation: none; background: #08783D; }
+@keyframes lp-whatsapp-hop {
+  0%, 24%, 100% { transform: translateY(0); }
+  6% { transform: translateY(-9px); }
+  12% { transform: translateY(0); }
+  18% { transform: translateY(-4px); }
+}
+@media (max-width: 720px) {
+  a.pitou-whatsapp-contact { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { a.pitou-whatsapp-contact { animation: none; } }
+
+/* Na demonstração, manter o botão acima do seletor fixo de perfis. */
+@media (max-width: 580px) {
+  a.pitou-whatsapp-contact[data-demo="true"] { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+}
+/* O aviso de cookies não pode cobrir o atalho de atendimento. */
+@media (max-width: 620px) {
+  body:has(a.pitou-whatsapp-contact) .pitou-cookie-consent { right: 88px !important; }
+}
+a.pitou-whatsapp-contact:focus-visible { outline: 3px solid var(--p-lime); outline-offset: 4px; }
