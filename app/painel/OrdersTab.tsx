@@ -5,7 +5,7 @@ import { can } from "../../lib/roles";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   AlertTriangle, Bell, BellOff, Check, ClipboardPaste, Clock, Columns3, Copy, List, Map as MapIcon, MessageCircle, Pencil, Plus, RotateCcw, Search,
-  ShieldCheck, Target, X,
+  ShieldCheck, SlidersHorizontal, Target, X,
 } from "lucide-react";
 import LiveMap from "../components/LiveMap";
 import FleetMap, { type FleetCourier, type FleetStop } from "../components/FleetMap";
@@ -161,6 +161,7 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
   const ticket = today.delivered ? today.revenue / today.delivered : 0;
   const onTimePct = today.delivered ? Math.round(today.on_time / today.delivered * 100) : null;
 
+  const [moreTools, setMoreTools] = useState(false);
   function chooseView(v: View) { setView(v); store("pitou-pedidos-view", v); }
   function toggleSound() {
     const next = !sound; setSound(next); store("pitou-pedidos-som", next ? "1" : "0"); if (next) beep();
@@ -178,16 +179,18 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
   return <>
     {inApp && !sound && <div className="pt-card pt-app-alert">
       <Bell size={22} aria-hidden="true" />
-      <div className="pt-grow"><b>Receba pedidos com o app fechado</b><span>Ligue o alerta e o celular toca com som forte quando chegar pedido, mesmo com a tela bloqueada.</span></div>
-      <button className="pt-btn pt-btn-sm" onClick={toggleSound}>Ligar alerta</button>
+      <div className="pt-grow"><b>Alerta de pedido novo</b><span>Toca mesmo com o app fechado.</span></div>
+      <button className="pt-btn pt-btn-sm" onClick={toggleSound} aria-label="Ligar alerta de pedido novo">Ligar</button>
     </div>}
     <div className="pt-stats">
       <div className="pt-stat"><b>{today.active}</b><span>Em andamento</span></div>
-      <div className="pt-stat"><b>{today.delivered}</b><span>Entregues hoje{today.cancelled ? ` · ${today.cancelled} cancelado${today.cancelled > 1 ? "s" : ""}` : ""}</span></div>
-      <div className="pt-stat"><b>{brl(today.revenue)}</b><span>Vendido hoje{today.delivery_fees ? ` + ${brl(today.delivery_fees)} de entrega` : ""}</span></div>
-      <div className="pt-stat"><b>{ticket ? brl(ticket) : "–"}</b><span>Ticket médio</span></div>
-      <div className="pt-stat"><b>{today.avg_minutes != null ? today.avg_minutes + " min" : "–"}</b><span>Tempo médio{onTimePct != null ? ` · ${onTimePct}% no prazo` : ""}</span></div>
-      <div className={"pt-stat" + (late.length ? " pt-stat-alert" : "")}><b>{late.length}</b><span>Atrasados agora</span></div>
+      <div className="pt-stat"><b>{today.delivered}</b><span>Entregues hoje{!app && today.cancelled ? ` · ${today.cancelled} cancelado${today.cancelled > 1 ? "s" : ""}` : ""}</span></div>
+      <div className="pt-stat"><b>{brl(today.revenue)}</b><span>Vendido hoje{!app && today.delivery_fees ? ` + ${brl(today.delivery_fees)} de entrega` : ""}</span></div>
+      {!app && <>
+        <div className="pt-stat"><b>{ticket ? brl(ticket) : "–"}</b><span>Ticket médio</span></div>
+        <div className="pt-stat"><b>{today.avg_minutes != null ? today.avg_minutes + " min" : "–"}</b><span>Tempo médio{onTimePct != null ? ` · ${onTimePct}% no prazo` : ""}</span></div>
+        <div className={"pt-stat" + (late.length ? " pt-stat-alert" : "")}><b>{late.length}</b><span>Atrasados agora</span></div>
+      </>}
     </div>
     {activeCouriers.length === 0 && <div className="pt-notice pt-between">
       {can(data.user.role, "manage") ? <>
@@ -204,7 +207,11 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
         {!app && <button role="tab" aria-selected={view === "quadro"} onClick={() => chooseView("quadro")}><Columns3 size={16} aria-hidden="true" /> Quadro</button>}
         <button role="tab" aria-selected={view === "mapa"} onClick={() => chooseView("mapa")}><MapIcon size={16} aria-hidden="true" /> Mapa</button>
       </div>
-      <label className="pt-search"><Search size={16} aria-hidden="true" /><input type="search" placeholder="Buscar cliente, endereço, telefone ou nº" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar pedidos" /></label>
+      <div className="pt-search-row">
+        <label className="pt-search"><Search size={16} aria-hidden="true" /><input type="search" placeholder={app ? "Buscar pedido" : "Buscar cliente, endereço, telefone ou nº"} value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar pedidos" /></label>
+        {app && <button className="pt-icon-btn" aria-label="Mais filtros" aria-expanded={moreTools} onClick={() => setMoreTools(v => !v)}><SlidersHorizontal size={18} aria-hidden="true" />{courierFilter && <i className="pt-dot" />}</button>}
+      </div>
+      {(!app || moreTools) && <>
       <select className="pt-select-sm" value={courierFilter} onChange={e => setCourierFilter(e.target.value)} aria-label="Filtrar por entregador">
         <option value="">Todos os entregadores</option>
         <option value="none">Sem entregador</option>
@@ -214,9 +221,10 @@ export default function OrdersTab({ data, refresh, goTo }: Props) {
       <button className="pt-btn pt-btn-light pt-btn-sm" onClick={toggleSound} aria-pressed={sound} title="Tocar um alerta quando um pedido atrasar ou o cliente avisar que está pronto">
         {sound ? <Bell size={16} aria-hidden="true" /> : <BellOff size={16} aria-hidden="true" />} {inApp ? (sound ? "Alerta de pedidos ligado" : "Ligar alerta de pedidos") : sound ? "Alerta ligado" : "Alerta desligado"}
       </button>
+      </>}
       <button className={"pt-btn pt-btn-sm pt-toolbar-new" + (app ? " pt-fab" : "")} aria-label="Novo pedido" onClick={() => setCreating({})} title="Atalho: tecla N. Ou copie o pedido no WhatsApp e aperte Ctrl+V aqui."><Plus size={17} aria-hidden="true" /> Novo pedido</button>
       <div className="pt-chips" role="group" aria-label="Filtrar pedidos">
-        {chips.map(c => <button key={c.id} className={"pt-chip " + (c.tone || "")} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
+        {chips.filter(c => !app || c.id === "todos" || c.count || filter === c.id).map(c => <button key={c.id} className={"pt-chip " + (c.tone || "")} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
           {c.label}{c.count != null && <b>{c.count}</b>}
         </button>)}
       </div>

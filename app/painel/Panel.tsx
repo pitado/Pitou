@@ -152,7 +152,7 @@ export default function Panel() {
     <main className="pt-main">
       {error && <p className="pt-error" role="alert">{error}</p>}
       {blocked && <Subscription blocked onChange={refresh} />}
-      {data?.access.reason === "trial" && current !== "conta" && !(inApp && current !== "pedidos") && can(role, "owner") && <p className="pt-card pt-small pt-trial-note">
+      {data?.access.reason === "trial" && current !== "conta" && !inApp && can(role, "owner") && <p className="pt-card pt-small pt-trial-note">
         Teste grátis até {new Date(data.access.trialEndsAt || "").toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. <a href="#conta" onClick={e => { e.preventDefault(); choose("conta"); }}>Assine em Conta e plano</a> para continuar depois disso.
       </p>}
       {blocked ? null : !data ? !error && <p className="pt-muted">Carregando o painel…</p> : <div key={current} className="pt-screen">

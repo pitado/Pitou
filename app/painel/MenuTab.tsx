@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Copy, ExternalLink, Plus, Upload } from "lucide-react";
 import { api, brl } from "../components/client";
 import type { Overview } from "./types";
+import { useInApp } from "../components/nativeApp";
 import MenuImport from "./MenuImport";
 
 type Product = { id: string; name: string; description: string | null; category: string | null; price: number; photo_url: string | null; available: boolean };
@@ -16,6 +17,8 @@ export default function MenuTab({ data, refresh }: { data: Overview; refresh: ()
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState("");
+  const app = useInApp();
+  const [adjust, setAdjust] = useState(false);
   const menuUrl = typeof window === "undefined" ? "" : `${location.origin}/m/${e.slug}`;
 
   const load = useCallback(() => api<{ products: Product[] }>("/api/painel/menu").then(r => setProducts(r.products)).catch(err => setError(err.message)), []);
@@ -44,9 +47,9 @@ export default function MenuTab({ data, refresh }: { data: Overview; refresh: ()
       <div className="pt-between">
         <div>
           <h2>Cardápio digital</h2>
-          <p className="pt-muted" style={{ marginTop: 4 }}>Adicional de {brl(plan.menuPrice)}/mês: cardápio com o seu logo, produtos, fotos, preços e link exclusivo.</p>
+          <p className="pt-muted" style={{ marginTop: 4 }}>{app ? (e.menu_enabled ? "Seu cardápio está no ar. Mande o link para os clientes." : `Seus clientes pedem pelo link. Adicional de ${brl(plan.menuPrice)}/mês.`) : <>Adicional de {brl(plan.menuPrice)}/mês: cardápio com o seu logo, produtos, fotos, preços e link exclusivo.</>}</p>
         </div>
-        {e.menu_enabled ? <button className="pt-btn pt-btn-light" disabled={busy} onClick={() => settings({ menu_enabled: false })}>Desativar cardápio</button>
+        {app && e.menu_enabled ? null : e.menu_enabled ? <button className="pt-btn pt-btn-light" disabled={busy} onClick={() => settings({ menu_enabled: false })}>Desativar cardápio</button>
           : <button className="pt-btn" disabled={busy} onClick={() => settings({ menu_enabled: true })}>Ativar cardápio (+{brl(plan.menuPrice)}/mês)</button>}
       </div>
       {e.menu_enabled ? <div className="pt-copy">
@@ -54,12 +57,16 @@ export default function MenuTab({ data, refresh }: { data: Overview; refresh: ()
         <button className="pt-btn pt-btn-light pt-btn-sm" onClick={() => navigator.clipboard?.writeText(menuUrl).catch(() => {})}><Copy size={16} /> Copiar</button>
         <a className="pt-btn pt-btn-light pt-btn-sm" href={`/m/${e.slug}`} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir</a>
       </div> : <p className="pt-notice">Você pode montar o cardápio agora. Ele fica público no seu link quando o adicional estiver ativo.</p>}
+      {app && <button className="pt-btn pt-btn-light pt-btn-sm" aria-expanded={adjust} onClick={() => setAdjust(v => !v)}>{adjust ? "Fechar ajustes" : "Ajustes do cardápio"}</button>}
+      {(!app || adjust) && <>
       <form className="pt-form-grid pt-menu-look" style={{ alignItems: "end" }} onSubmit={ev => { ev.preventDefault(); settings(Object.fromEntries(new FormData(ev.currentTarget))); }}>
         <label className="pt-field"><span>Endereço do link</span><input name="slug" defaultValue={e.slug || ""} pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" title="Letras minúsculas, números e hífen" /></label>
         <p className="pt-small pt-muted" style={{ alignSelf: "center" }}>A logo e a cor do cardápio ficam na aba <b>Sua marca</b>.</p>
         <label className="pt-field" style={{ gridColumn: "1 / -1" }}><span>Descrição curta</span><input name="menu_description" defaultValue={e.menu_description || ""} maxLength={300} placeholder="Ex.: Hambúrgueres artesanais. Entregamos das 18h às 23h." /></label>
         <button className="pt-btn pt-btn-light" disabled={busy}>Salvar aparência</button>
       </form>
+      {app && e.menu_enabled && <button className="pt-btn pt-btn-light pt-btn-sm" disabled={busy} onClick={() => settings({ menu_enabled: false })}>Desativar cardápio</button>}
+      </>}
       {error && <p className="pt-error" role="alert">{error}</p>}
     </div>
     <div className="pt-card pt-stack">
