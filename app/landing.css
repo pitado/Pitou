@@ -528,3 +528,32 @@
 @media (max-width: 720px) {
   .lp-qty { grid-column: auto; justify-content: flex-start; }
 }
+
+
+/* Atendimento comercial flutuante: pulinhos breves com intervalo. */
+.lp a.lp-whatsapp-contact {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #128C4B;
+  color: #fff;
+  box-shadow: 0 8px 28px rgba(0,0,0,.35);
+  animation: lp-whatsapp-hop 4s ease-in-out infinite;
+}
+.lp a.lp-whatsapp-contact:hover, .lp a.lp-whatsapp-contact:focus-visible { animation: none; background: #08783D; }
+@keyframes lp-whatsapp-hop {
+  0%, 24%, 100% { transform: translateY(0); }
+  6% { transform: translateY(-9px); }
+  12% { transform: translateY(0); }
+  18% { transform: translateY(-4px); }
+}
+@media (max-width: 720px) {
+  .lp a.lp-whatsapp-contact { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .lp a.lp-whatsapp-contact { animation: none; } }
