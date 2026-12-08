@@ -6,6 +6,7 @@ import PitouLogo from "./components/PitouLogo";
 import MenuDemo from "./components/MenuDemo";
 import PriceSimulator from "./PriceSimulator";
 import SiteFooter from "./components/SiteFooter";
+import WhatsAppContact from "./components/WhatsAppContact";
 import { pricing } from "./pricing";
 import "./landing.css";
 import { jsonLd, siteDescription, siteName, siteTitle, siteUrl } from "../lib/seo";
@@ -361,5 +362,6 @@ export default function Home() {
     </main>
 
     <SiteFooter inicio="" />
+    <WhatsAppContact />
   </div>;
 }
